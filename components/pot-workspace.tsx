@@ -5,7 +5,7 @@ import {
   ArrowRight, ArrowUpRight, BadgeCheck, BookOpen, Calculator, Check, CheckCircle2,
   ChevronDown, ChevronRight, CircleHelp, ClipboardList, Copy, Database, ExternalLink,
   FileText, Gamepad2, Home, Info, Laptop, LockKeyhole, LogIn, LogOut, MapPin,
-  Menu, Monitor, Pencil, Phone, Plus, Search, Send, Settings2, ShieldCheck,
+  Menu, Monitor, MoreHorizontal, Pencil, Phone, Plus, Search, Send, Settings2, ShieldCheck,
   Smartphone, Sparkles, Trash2, TrendingUp, Truck, UserRound, Wifi, WifiOff,
   Wrench, X, Zap, SlidersHorizontal
 } from "lucide-react";
@@ -23,20 +23,20 @@ type EditorState = { kind: EditorKind; value: any };
 const NAV: Array<{ id: Tab; label: string; icon: typeof Home; group?: string }> = [
   { id: "home", label: "Обзор", icon: Home, group: "Рабочее" },
   { id: "calculator", label: "Калькулятор", icon: Calculator },
-  { id: "buyback", label: "Выкуп устройства", icon: CircleHelp },
+  { id: "buyback", label: "Оценка выкупа", icon: Smartphone },
   { id: "prices", label: "Прайс-лист", icon: ClipboardList, group: "Справочники" },
   { id: "knowledge", label: "База знаний", icon: BookOpen },
   { id: "contacts", label: "Контакты", icon: Phone },
 ];
 
 const TITLES: Record<Tab, { title: string; eyebrow: string; description: string }> = {
-  home: { title: "Рабочий стол", eyebrow: "POT / PEDANT WORKSPACE", description: "Всё нужное для работы мастерской, без лишних вкладок." },
+  home: { title: "Рабочий стол", eyebrow: "POT / РАБОЧЕЕ ПРОСТРАНСТВО", description: "Инструменты и справочники мастерской в одном месте." },
   calculator: { title: "Калькулятор ремонта", eyebrow: "РАСЧЁТ СТОИМОСТИ", description: "Рассчитайте стоимость модульного ремонта или аутсорса по рабочим правилам." },
-  buyback: { title: "Оценка выкупа", eyebrow: "TRADE-IN WORKSPACE", description: "Чек-лист состояния устройства, предельная цена выкупа и ожидаемая прибыль." },
-  prices: { title: "Прайс-лист", eyebrow: "АКТУАЛЬНЫЕ ЦЕНЫ", description: "Услуги, расходники и запчасти. Цены можно поддерживать из админ-панели." },
-  knowledge: { title: "База знаний", eyebrow: "ПАМЯТКИ И ПРОЦЕССЫ", description: "Правила подбора запчастей, доставки и выполнения работ." },
-  contacts: { title: "Контакты", eyebrow: "КОМАНДА И СВЯЗЬ", description: "Рабочие контакты и полезные точки входа." },
-  admin: { title: "Управление POT", eyebrow: "ADMIN CONSOLE", description: "Редактирование цен, формул, справки и контактной информации." },
+  buyback: { title: "Оценка выкупа", eyebrow: "ОЦЕНКА УСТРОЙСТВА", description: "Чек-лист состояния устройства, предельная цена выкупа и ожидаемая прибыль." },
+  prices: { title: "Прайс-лист", eyebrow: "СПРАВОЧНИК ЦЕН", description: "Услуги, расходники и запчасти. Цены можно поддерживать из админ-панели." },
+  knowledge: { title: "База знаний", eyebrow: "ИНСТРУКЦИИ И ПРАВИЛА", description: "Правила подбора запчастей, доставки и выполнения работ." },
+  contacts: { title: "Контакты", eyebrow: "КОНТАКТЫ МАСТЕРСКОЙ", description: "Рабочие контакты и полезные ссылки команды." },
+  admin: { title: "Управление POT", eyebrow: "УПРАВЛЕНИЕ ПРИЛОЖЕНИЕМ", description: "Редактирование цен, формул, справки и контактной информации." },
 };
 
 const money = (value: number) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(Math.round(Number.isFinite(value) ? value : 0)) + " ₽";
@@ -58,6 +58,7 @@ export function PotWorkspace() {
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [online, setOnline] = useState(true);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -201,7 +202,7 @@ export function PotWorkspace() {
           <div className="brand-mark">P<span>.</span></div>
           <div><div className="brand-name">POT</div><div className="brand-caption">PEDANT OUR TABLE</div></div>
         </div>
-        <div className="workspace-chip"><span className="workspace-dot" /> WORKSPACE <span className="workspace-chip-tail">01</span></div>
+        <div className="workspace-chip"><span className="workspace-dot" /> КОМАНДА PEDANT <span className="workspace-chip-tail">01</span></div>
         <nav className="side-nav">
           {NAV.map((item, index) => {
             const Icon = item.icon;
@@ -212,7 +213,7 @@ export function PotWorkspace() {
               </button>
             </div>;
           })}
-          {isAdmin && <div className="admin-nav-wrap"><div className="nav-group nav-group-spaced">Система</div><button className={`nav-link ${tab === "admin" ? "active" : ""}`} onClick={() => setTab("admin")}><Settings2 size={18} /><span>Администрирование</span>{tab === "admin" && <span className="nav-active-dot" />}</button></div>}
+          <div className="admin-nav-wrap"><div className="nav-group nav-group-spaced">Система</div><button className={`nav-link ${tab === "admin" ? "active" : ""}`} onClick={() => setTab("admin")}><Settings2 size={18} /><span>Администрирование</span>{tab === "admin" && <span className="nav-active-dot" />}</button></div>
         </nav>
         <div className="sidebar-bottom">
           <div className={`system-status ${online ? "" : "is-offline"}`}>
@@ -230,7 +231,7 @@ export function PotWorkspace() {
 
       <main className="main-area">
         <header className="topbar">
-          <div className="mobile-brand" onClick={() => setTab("home")}><div className="brand-mark small">P<span>.</span></div><b>POT</b></div>
+          <div className="mobile-brand" onClick={() => { setTab("home"); setMobileMoreOpen(false); }}><div className="brand-mark small">P<span>.</span></div><b>POT</b></div>
           <div className="breadcrumbs"><span>Pedant</span><ChevronRight size={14} /><strong>{title.title}</strong></div>
           <div className="topbar-actions">
             <div className={`connection-pill ${connected ? "connected" : "preview"}`}><span />{connected ? "База подключена" : "Режим предпросмотра"}</div>
@@ -246,7 +247,7 @@ export function PotWorkspace() {
           </div>
           {usingFallback && <div className="preview-banner"><Info size={16} /><div><strong>Демо-режим.</strong> Данные из исходных таблиц показаны для знакомства с интерфейсом. Для общего доступа и сохранения изменений подключите Supabase и примените <code>supabase/schema.sql</code>.</div><button onClick={() => setTab("admin")}>Как подключить <ArrowRight size={14} /></button></div>}
 
-          {tab === "home" && <Dashboard data={data} onNavigate={setTab} loading={loading} />}
+          {tab === "home" && <Dashboard data={data} onNavigate={setTab} loading={loading} connected={connected} />}
           {tab === "calculator" && <CalculatorPage data={data} />}
           {tab === "buyback" && <BuybackPage settings={data.settings.buyback ?? seedData.settings.buyback} />}
           {tab === "prices" && <PricesPage data={data} isAdmin={isAdmin} onNew={() => openNew("price")} onEdit={(row) => setEditor({ kind: "price", value: row })} />}
@@ -258,12 +259,23 @@ export function PotWorkspace() {
         </div>
       </main>
 
-      <nav className="mobile-nav">
-        {(["home","calculator","prices","knowledge","contacts"] as Tab[]).map((id) => {
+      {mobileMoreOpen && <>
+        <button className="mobile-menu-scrim" aria-label="Закрыть меню" onClick={() => setMobileMoreOpen(false)} />
+        <div className="mobile-more-menu" role="menu">
+          <div className="mobile-more-heading">Другие разделы</div>
+          <button role="menuitem" onClick={() => { setTab("knowledge"); setMobileMoreOpen(false); }}><BookOpen size={19} /><span>База знаний</span><ChevronRight size={16} /></button>
+          <button role="menuitem" onClick={() => { setTab("contacts"); setMobileMoreOpen(false); }}><Phone size={19} /><span>Контакты</span><ChevronRight size={16} /></button>
+          <button role="menuitem" onClick={() => { setTab("admin"); setMobileMoreOpen(false); }}><Settings2 size={19} /><span>Администрирование</span><ChevronRight size={16} /></button>
+        </div>
+      </>}
+      <nav className="mobile-nav" aria-label="Основная навигация">
+        {(["home", "calculator", "buyback", "prices"] as Tab[]).map((id) => {
           const item = NAV.find((entry) => entry.id === id)!;
           const Icon = item.icon;
-          return <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}><Icon size={19} /><span>{id === "home" ? "Главная" : id === "calculator" ? "Расчёт" : id === "prices" ? "Прайс" : id === "knowledge" ? "Справка" : "Контакты"}</span></button>;
+          const label = id === "home" ? "Обзор" : id === "calculator" ? "Расчёт" : id === "buyback" ? "Выкуп" : "Прайс";
+          return <button key={id} className={tab === id ? "active" : ""} onClick={() => { setTab(id); setMobileMoreOpen(false); }}><Icon size={21} strokeWidth={1.9} /><span>{label}</span></button>;
         })}
+        <button className={mobileMoreOpen || ["knowledge", "contacts", "admin"].includes(tab) ? "active" : ""} onClick={() => setMobileMoreOpen((value) => !value)} aria-expanded={mobileMoreOpen}><MoreHorizontal size={21} strokeWidth={1.9} /><span>Ещё</span></button>
       </nav>
 
       {loginOpen && <Modal title="Вход в POT" subtitle="Войдите под аккаунтом администратора." onClose={() => setLoginOpen(false)}>
@@ -285,38 +297,53 @@ function ArrowDownToLineFallback() {
   return <span className="download-glyph">↓</span>;
 }
 
-function Dashboard({ data, onNavigate, loading }: { data: WorkspaceData; onNavigate: (tab: Tab) => void; loading: boolean }) {
+function Dashboard({ data, onNavigate, loading, connected }: { data: WorkspaceData; onNavigate: (tab: Tab) => void; loading: boolean; connected: boolean }) {
   const stats = [
-    { label: "Позиций в прайсе", value: data.priceItems.length, icon: ClipboardList, tint: "mint" },
-    { label: "Правил расчёта", value: data.pricingRules.length, icon: SlidersHorizontal, tint: "purple" },
-    { label: "Инструкций", value: data.helpArticles.length, icon: BookOpen, tint: "orange" },
-    { label: "Контактов", value: data.contacts.length, icon: Phone, tint: "blue" },
+    { label: "Позиций в прайсе", value: data.priceItems.length, icon: ClipboardList },
+    { label: "Правил расчёта", value: data.pricingRules.length, icon: SlidersHorizontal },
+    { label: "Инструкций", value: data.helpArticles.length, icon: BookOpen },
+    { label: "Контактов", value: data.contacts.length, icon: Phone },
   ];
   const shortcuts: Array<{ title: string; text: string; icon: typeof Calculator; tab: Tab; tag: string }> = [
-    { title: "Рассчитать ремонт", text: "Модульный ремонт и аутсорсинг", icon: Calculator, tab: "calculator", tag: "01 / CALCULATOR" },
-    { title: "Оценить выкуп", text: "Состояние, цена и ожидаемая прибыль", icon: Smartphone, tab: "buyback", tag: "02 / BUYBACK" },
-    { title: "Открыть прайс", text: "Работы, расходники и комплектующие", icon: ClipboardList, tab: "prices", tag: "03 / PRICE LIST" },
-    { title: "Найти инструкцию", text: "Правила мастерской и поставщики", icon: BookOpen, tab: "knowledge", tag: "04 / KNOWLEDGE" },
+    { title: "Рассчитать ремонт", text: "Модульный ремонт и аутсорсинг", icon: Calculator, tab: "calculator", tag: "РАСЧЁТ" },
+    { title: "Оценить устройство", text: "Состояние, цена и ожидаемая прибыль", icon: Smartphone, tab: "buyback", tag: "ВЫКУП" },
+    { title: "Открыть прайс", text: "Работы, расходники и комплектующие", icon: ClipboardList, tab: "prices", tag: "ЦЕНЫ" },
+    { title: "Найти инструкцию", text: "Правила мастерской и поставщики", icon: BookOpen, tab: "knowledge", tag: "СПРАВКА" },
   ];
   return <div className="dashboard-grid">
     <section className="welcome-card">
-      <div className="welcome-copy"><div className="welcome-overline"><Sparkles size={14} /> ВАШ РАБОЧИЙ ИНСТРУМЕНТ</div><h2>Работаем <span>точнее.</span><br />Считаем быстрее.</h2><p>Калькуляторы, справочники и рабочие правила мастерской теперь собраны в одном месте.</p><button className="button dark" onClick={() => onNavigate("calculator")}>Перейти к расчёту <ArrowUpRight size={16} /></button></div>
-      <div className="welcome-art" aria-hidden="true"><div className="art-circle circle-one" /><div className="art-circle circle-two" /><div className="art-card"><span>POT / TOOLKIT</span><strong>01</strong><i>READY<br />TO WORK</i></div><div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" /><div className="art-cross">✳</div></div>
-      <div className="welcome-index">DESIGNED FOR THE WORKSHOP <span>↗</span></div>
+      <div className="welcome-copy">
+        <div className="welcome-overline"><span className="welcome-overline-dot" /> РАБОЧЕЕ ПРОСТРАНСТВО PEDANT</div>
+        <h2>Инструменты мастерской<br /><span>в одном месте.</span></h2>
+        <p>Калькуляторы, прайс и инструкции под рукой. Выберите нужный раздел и продолжайте работу.</p>
+        <div className="welcome-actions">
+          <button className="button primary" onClick={() => onNavigate("calculator")}>Открыть калькулятор <ArrowRight size={17} /></button>
+          <button className="button welcome-secondary" onClick={() => onNavigate("prices")}>Посмотреть прайс</button>
+        </div>
+      </div>
+      <aside className="welcome-summary">
+        <div className="welcome-summary-head"><span>СОСТОЯНИЕ ДАННЫХ</span><span className={`summary-status-dot ${connected ? "is-connected" : ""}`} /></div>
+        <strong>{connected ? "База синхронизирована" : "Демо-режим"}</strong>
+        <p>{connected ? "Изменения доступны на всех устройствах." : "Подключите Supabase, чтобы сохранять общие изменения."}</p>
+        <div className="welcome-summary-stats">
+          <div><b>{loading ? "—" : data.priceItems.length}</b><span>позиций прайса</span></div>
+          <div><b>{loading ? "—" : data.helpArticles.length}</b><span>инструкций</span></div>
+        </div>
+      </aside>
     </section>
 
-    <section className="stats-grid">
-      {stats.map((stat) => { const Icon = stat.icon; return <div className="stat-card" key={stat.label}><div className={`stat-icon ${stat.tint}`}><Icon size={18} /></div><div className="stat-value">{loading ? "—" : stat.value}</div><div className="stat-label">{stat.label}</div><span className="stat-arrow"><ArrowUpRight size={15} /></span></div>; })}
+    <section className="stats-grid" aria-label="Сводка справочников">
+      {stats.map((stat) => { const Icon = stat.icon; return <div className="stat-card" key={stat.label}><div className="stat-icon"><Icon size={19} strokeWidth={1.9} /></div><div className="stat-value">{loading ? "—" : stat.value}</div><div className="stat-label">{stat.label}</div><span className="stat-arrow"><ArrowUpRight size={16} /></span></div>; })}
     </section>
 
-    <div className="section-heading"><div><div className="eyebrow">БЫСТРЫЙ ДОСТУП</div><h3>Что нужно сделать?</h3></div><span className="muted-count">04 инструмента</span></div>
+    <div className="section-heading"><div><div className="eyebrow">БЫСТРЫЙ ДОСТУП</div><h3>Частые действия</h3></div><span className="muted-count">4 инструмента</span></div>
     <section className="shortcut-grid">
-      {shortcuts.map((item, i) => { const Icon = item.icon; return <button key={item.tab} className={`shortcut-card shortcut-${i + 1}`} onClick={() => onNavigate(item.tab)}><div className="shortcut-top"><span>{item.tag}</span><ArrowUpRight size={17} /></div><div className="shortcut-icon"><Icon size={23} strokeWidth={1.7} /></div><strong>{item.title}</strong><p>{item.text}</p><div className="shortcut-bottom"><span>Открыть раздел</span><ArrowRight size={15} /></div></button>; })}
+      {shortcuts.map((item) => { const Icon = item.icon; return <button key={item.tab} className="shortcut-card" onClick={() => onNavigate(item.tab)}><div className="shortcut-top"><span>{item.tag}</span><ArrowUpRight size={17} /></div><div className="shortcut-icon"><Icon size={23} strokeWidth={1.9} /></div><strong>{item.title}</strong><p>{item.text}</p><div className="shortcut-bottom"><span>Перейти в раздел</span><ArrowRight size={16} /></div></button>; })}
     </section>
 
     <section className="dashboard-bottom">
-      <div className="dashboard-info-card"><div className="info-head"><div className="eyebrow">ВАЖНО ЗНАТЬ</div><Info size={17} /></div><h3>Прайс требует периодической проверки.</h3><p>Стоимость iPhone-дисплеев и аккумуляторов в исходной таблице не заполнена. Добавьте актуальные значения в админ-панели перед использованием в расчётах.</p><button className="text-button" onClick={() => onNavigate("prices")}>Проверить позиции <ArrowRight size={15} /></button></div>
-      <div className="dashboard-info-card dark-info"><div className="info-head"><div className="eyebrow">POT / CONTROL</div><ShieldCheck size={18} /></div><h3>Данные под вашим контролем.</h3><p>После подключения Supabase изменения будут синхронизироваться между всеми устройствами и аккаунтами с нужными правами.</p><button className="text-button light" onClick={() => onNavigate("admin")}>Настроить рабочее пространство <ArrowRight size={15} /></button></div>
+      <div className="dashboard-info-card"><div className="info-head"><div className="eyebrow">ТРЕБУЕТ ВНИМАНИЯ</div><Info size={18} /></div><h3>Проверьте незаполненные цены.</h3><p>Стоимость некоторых iPhone-дисплеев и аккумуляторов отсутствует в исходной таблице. Добавьте актуальные значения перед использованием прайса.</p><button className="text-button" onClick={() => onNavigate("prices")}>Открыть прайс <ArrowRight size={16} /></button></div>
+      <div className="dashboard-info-card dark-info"><div className="info-head"><div className="eyebrow">АДМИНИСТРИРОВАНИЕ</div><ShieldCheck size={18} /></div><h3>Изменения остаются под контролем.</h3><p>Цены, формулы, справку и контакты можно обновлять через административный раздел.</p><button className="text-button light" onClick={() => onNavigate("admin")}>Управление POT <ArrowRight size={16} /></button></div>
     </section>
   </div>;
 }
@@ -337,7 +364,7 @@ function CalculatorPage({ data }: { data: WorkspaceData }) {
   const rule = data.pricingRules.find((row) => row.kind === (mode === "module" ? "module" : "outsourcing") && (mode === "module" ? row.service_type === service : row.service_type === "Аутсорсинг") && value >= row.price_from && value <= row.price_to);
   return <div className="tool-layout">
     <section className="tool-main-card calculator-card">
-      <div className="tool-card-head"><div><div className="eyebrow">PRICE ENGINE / 01</div><h2>Соберите расчёт</h2><p>Пара значений и несколько флажков вместо гадания на калькуляторе.</p></div><div className="tool-head-icon"><Calculator size={23} /></div></div>
+      <div className="tool-card-head"><div><div className="eyebrow">КАЛЬКУЛЯТОР / 01</div><h2>Соберите расчёт</h2><p>Пара значений и несколько флажков вместо гадания на калькуляторе.</p></div><div className="tool-head-icon"><Calculator size={23} /></div></div>
       <div className="segmented"><button className={mode === "module" ? "selected" : ""} onClick={() => setMode("module")}>Модульный ремонт</button><button className={mode === "outsourcing" ? "selected" : ""} onClick={() => setMode("outsourcing")}>Аутсорсинг</button></div>
       {mode === "module" && <Field label="Тип ремонта"><select value={service} onChange={(e) => setService(e.target.value)}><option>Дисплей</option><option>Аккумулятор</option><option>Шлейф / плата</option></select></Field>}
       <Field label={mode === "module" ? "Закупочная стоимость запчасти" : "Сумма аутсорса"} help="Укажите сумму в рублях."><div className="money-input"><input type="number" min="0" step="10" value={cost} onChange={(e) => setCost(e.target.value)} /><span>₽</span></div></Field>
@@ -345,7 +372,7 @@ function CalculatorPage({ data }: { data: WorkspaceData }) {
       <div className="calculation-foot"><span>Используется правило</span><strong>{rule ? `${money(rule.price_from)} – ${rule.price_to >= 999999 ? "∞" : money(rule.price_to)} · ${rule.markup_type === "fixed" ? `+ ${money(rule.markup)}` : `× ${rule.markup}`}` : "Диапазон не найден"}</strong></div>
     </section>
     <aside className="result-card">
-      <div className="result-top"><div className="eyebrow">ИТОГОВАЯ СТОИМОСТЬ</div><span className="result-status"><span /> LIVE</span></div>
+      <div className="result-top"><div className="eyebrow">ИТОГОВАЯ СТОИМОСТЬ</div><span className="result-status"><span /> АВТОРАСЧЁТ</span></div>
       <div className="result-price">{result.error ? "—" : money(result.price)}</div>
       <p className="result-caption">Рекомендуемая цена для клиента</p>
       {result.error ? <div className="result-error"><Info size={17} />{result.error}</div> : <>
@@ -378,7 +405,7 @@ function BuybackPage({ settings }: { settings: any }) {
   });
   return <div className="buyback-layout">
     <section className="tool-main-card buyback-checklist">
-      <div className="tool-card-head"><div><div className="eyebrow">DEVICE CONDITION / CHECKLIST</div><h2>Проверка состояния</h2><p>Отметьте все обнаруженные неисправности и дефекты.</p></div><div className="tool-head-icon coral"><Smartphone size={23} /></div></div>
+      <div className="tool-card-head"><div><div className="eyebrow">СОСТОЯНИЕ УСТРОЙСТВА</div><h2>Проверка состояния</h2><p>Отметьте все обнаруженные неисправности и дефекты.</p></div><div className="tool-head-icon coral"><Smartphone size={23} /></div></div>
       <div className="condition-groups">
         {buybackChecks.map((group) => {
           const selected = checks[group.key] ?? [];
@@ -395,7 +422,7 @@ function BuybackPage({ settings }: { settings: any }) {
       <p className="small-note">В исходной таблице проценты каждой категории рассчитаны отдельно и ограничены своим максимумом. Для формулы цены выкупа отдельно выбирается общий процент износа.</p>
     </section>
     <aside className="buyback-side">
-      <div className="tool-main-card buyback-inputs"><div className="eyebrow">BUYBACK PARAMETERS</div><h3>Параметры оценки</h3>
+      <div className="tool-main-card buyback-inputs"><div className="eyebrow">ПАРАМЕТРЫ ВЫКУПА</div><h3>Параметры оценки</h3>
         <Field label="Средняя цена по Авито"><MoneyField value={marketPrice} onChange={setMarketPrice} /></Field>
         <Field label="Процент износа" help="Введите значение, которое определили по осмотру."><div className="suffix-input"><input type="number" min="0" max="100" step="1" value={wear} onChange={(e) => setWear(e.target.value)} /><span>%</span></div></Field>
         <Field label="Расходы на ремонт"><MoneyField value={repair} onChange={setRepair} /></Field>
@@ -416,7 +443,7 @@ function PricesPage({ data, isAdmin, onNew, onEdit }: { data: WorkspaceData; isA
   return <div className="data-page">
     <div className="toolbar-row"><div className="search-box"><Search size={17} /><input placeholder="Найти услугу или модель…" value={search} onChange={(e) => setSearch(e.target.value)} /><kbd>⌘ K</kbd></div><div className="toolbar-actions">{isAdmin && <button className="button primary" onClick={onNew}><Plus size={16} /> Добавить позицию</button>}<span className="results-count">{rows.length} позиций</span></div></div>
     <div className="filter-chips">{categories.map((item) => <button key={item} className={item === category ? "selected" : ""} onClick={() => setCategory(item)}>{item}</button>)}</div>
-    {groups.map((group) => <section className="price-group" key={group}><div className="price-group-heading"><div><div className="eyebrow">PRICE DIRECTORY</div><h3>{group}</h3></div><span>{rows.filter((row) => row.category === group).length} записей</span></div><div className="price-grid">{rows.filter((row) => row.category === group).map((item) => <div className="price-item" key={item.id}><div className="price-item-main"><strong>{item.title}</strong>{item.subtitle && <p>{item.subtitle}</p>}</div><div className={`price-value ${!item.price ? "to-fill" : ""}`}>{item.price || "Нужно заполнить"}</div>{isAdmin && <button className="icon-button edit-price" title="Редактировать" onClick={() => onEdit(item)}><Pencil size={15} /></button>}</div>)}</div></section>)}
+    {groups.map((group) => <section className="price-group" key={group}><div className="price-group-heading"><div><div className="eyebrow">КАТЕГОРИЯ ПРАЙСА</div><h3>{group}</h3></div><span>{rows.filter((row) => row.category === group).length} записей</span></div><div className="price-grid">{rows.filter((row) => row.category === group).map((item) => <div className="price-item" key={item.id}><div className="price-item-main"><strong>{item.title}</strong>{item.subtitle && <p>{item.subtitle}</p>}</div><div className={`price-value ${!item.price ? "to-fill" : ""}`}>{item.price || "Нужно заполнить"}</div>{isAdmin && <button className="icon-button edit-price" title="Редактировать" onClick={() => onEdit(item)}><Pencil size={15} /></button>}</div>)}</div></section>)}
     {rows.length === 0 && <div className="empty-state"><Search size={25} /><strong>Ничего не найдено</strong><p>Измените запрос или выберите другую категорию.</p></div>}
     <div className="data-footnote"><Info size={16} /><span>Пустые цены не были указаны в исходной таблице. Они не заменены приблизительными значениями.</span></div>
   </div>;
@@ -432,15 +459,15 @@ function KnowledgePage({ articles, isAdmin, onNew, onEdit }: { articles: HelpArt
 
 function ContactsPage({ contacts, isAdmin, onNew, onEdit }: { contacts: ContactItem[]; isAdmin: boolean; onNew: () => void; onEdit: (row: ContactItem) => void }) {
   const icons = [Phone, Send, MapPin, ExternalLink];
-  return <div className="contacts-page"><div className="contacts-hero"><div className="eyebrow">KEEP IN TOUCH</div><h2>Люди, адреса<br />и быстрые ссылки.</h2><p>Рабочие контакты и каналы связи, которые всегда под рукой.</p><div className="contacts-hero-mark">P<span>.</span></div></div><div className="contacts-heading"><div><div className="eyebrow">CONTACT DIRECTORY</div><h3>Контакты и точки входа</h3></div>{isAdmin && <button className="button primary" onClick={onNew}><Plus size={16} /> Добавить контакт</button>}</div><div className="contacts-grid">{contacts.map((contact, index) => { const Icon = icons[index % icons.length]; const isLink = Boolean(contact.url); return <div className="contact-card" key={contact.id}><div className="contact-card-icon"><Icon size={20} /></div><div className="contact-content"><span>{contact.label}</span><strong>{contact.value}</strong>{contact.note && <p>{contact.note}</p>}</div><div className="contact-card-actions">{isLink && <a className="icon-button" href={contact.url!} target="_blank" rel="noreferrer" title="Открыть ссылку"><ArrowUpRight size={16} /></a>}{isAdmin && <button className="icon-button" onClick={() => onEdit(contact)} title="Редактировать"><Pencil size={15} /></button>}</div></div>; })}</div><div className="contact-notice"><Info size={17} /><span>Телефон и адрес не были указаны в материалах. Добавьте их через админ-панель, чтобы команда видела актуальную информацию.</span></div></div>;
+  return <div className="contacts-page"><div className="contacts-hero"><div className="eyebrow">СВЯЗЬ С МАСТЕРСКОЙ</div><h2>Связь с командой<br />и нужные адреса.</h2><p>Рабочие контакты и каналы связи, которые всегда под рукой.</p><div className="contacts-hero-mark">P<span>.</span></div></div><div className="contacts-heading"><div><div className="eyebrow">СПРАВОЧНИК КОНТАКТОВ</div><h3>Контакты и точки входа</h3></div>{isAdmin && <button className="button primary" onClick={onNew}><Plus size={16} /> Добавить контакт</button>}</div><div className="contacts-grid">{contacts.map((contact, index) => { const Icon = icons[index % icons.length]; const isLink = Boolean(contact.url); return <div className="contact-card" key={contact.id}><div className="contact-card-icon"><Icon size={20} /></div><div className="contact-content"><span>{contact.label}</span><strong>{contact.value}</strong>{contact.note && <p>{contact.note}</p>}</div><div className="contact-card-actions">{isLink && <a className="icon-button" href={contact.url!} target="_blank" rel="noreferrer" title="Открыть ссылку"><ArrowUpRight size={16} /></a>}{isAdmin && <button className="icon-button" onClick={() => onEdit(contact)} title="Редактировать"><Pencil size={15} /></button>}</div></div>; })}</div><div className="contact-notice"><Info size={17} /><span>Телефон и адрес не были указаны в материалах. Добавьте их через админ-панель, чтобы команда видела актуальную информацию.</span></div></div>;
 }
 
 function AdminPage({ data, isAdmin, connected, email, onLogin, onNew, onEdit, onDelete, onSaveSetting }: { data: WorkspaceData; isAdmin: boolean; connected: boolean; email: string | null; onLogin: () => void; onNew: (kind: EditorKind) => void; onEdit: (kind: EditorKind, value: any) => void; onDelete: (kind: EditorKind, id: string) => void; onSaveSetting: (key: string, value: any) => Promise<boolean> }) {
   const [section, setSection] = useState<"prices" | "rules" | "help" | "contacts" | "settings">("prices");
   const labels = { prices: "Цены", rules: "Формулы", help: "Справка", contacts: "Контакты", settings: "Настройки" };
-  if (!connected) return <div className="admin-gate"><div className="admin-gate-icon"><Database size={26} /></div><div className="eyebrow">FIRST SETUP</div><h2>Сначала подключим<br />рабочую базу.</h2><p>Админ-панель работает через Supabase: авторизация, права доступа и постоянное хранение изменений. В демо-режиме данные доступны только для просмотра.</p><div className="setup-steps"><div><span>01</span><div><strong>Создайте проект Supabase</strong><p>Получите URL проекта и Publishable key.</p></div></div><div><span>02</span><div><strong>Примените SQL-схему</strong><p>Файл <code>supabase/schema.sql</code> создаст таблицы, политики и начальные данные.</p></div></div><div><span>03</span><div><strong>Добавьте администратора</strong><p>Создайте пользователя и выдайте ему роль admin. Команды есть в README.</p></div></div><div><span>04</span><div><strong>Разверните на Vercel</strong><p>Добавьте те же переменные окружения в Project Settings.</p></div></div></div><div className="admin-gate-footer"><span><ShieldCheck size={17} /> RLS защищает редактирование на уровне базы данных</span><a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">Открыть Supabase <ArrowUpRight size={15} /></a></div></div>;
-  if (!isAdmin) return <div className="admin-gate"><div className="admin-gate-icon"><LockKeyhole size={25} /></div><div className="eyebrow">RESTRICTED AREA</div><h2>Только для<br />администраторов.</h2><p>{email ? `Аккаунт ${email} авторизован, но ему не выдана роль администратора.` : "Войдите в аккаунт администратора, чтобы управлять данными POT."}</p><button className="button primary" onClick={onLogin}>{email ? "Проверить доступ" : "Войти в аккаунт"}<ArrowRight size={16} /></button></div>;
-  return <div className="admin-page"><div className="admin-welcome"><div><div className="eyebrow">ADMINISTRATOR / {email}</div><h2>Здесь меняется<br /><span>вся система.</span></h2><p>Правки сохраняются в Supabase и становятся доступны всей команде.</p></div><div className="admin-shield"><ShieldCheck size={46} /><span>SECURE<br />ACCESS</span></div></div><div className="admin-tabs">{(Object.keys(labels) as Array<keyof typeof labels>).map((key) => <button className={section === key ? "active" : ""} key={key} onClick={() => setSection(key)}>{labels[key]}</button>)}</div>
+  if (!connected) return <div className="admin-gate"><div className="admin-gate-icon"><Database size={26} /></div><div className="eyebrow">ПЕРВОНАЧАЛЬНАЯ НАСТРОЙКА</div><h2>Сначала подключим<br />рабочую базу.</h2><p>Админ-панель работает через Supabase: авторизация, права доступа и постоянное хранение изменений. В демо-режиме данные доступны только для просмотра.</p><div className="setup-steps"><div><span>01</span><div><strong>Создайте проект Supabase</strong><p>Получите URL проекта и Publishable key.</p></div></div><div><span>02</span><div><strong>Примените SQL-схему</strong><p>Файл <code>supabase/schema.sql</code> создаст таблицы, политики и начальные данные.</p></div></div><div><span>03</span><div><strong>Добавьте администратора</strong><p>Создайте пользователя и выдайте ему роль admin. Команды есть в README.</p></div></div><div><span>04</span><div><strong>Разверните на Vercel</strong><p>Добавьте те же переменные окружения в Project Settings.</p></div></div></div><div className="admin-gate-footer"><span><ShieldCheck size={17} /> RLS защищает редактирование на уровне базы данных</span><a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">Открыть Supabase <ArrowUpRight size={15} /></a></div></div>;
+  if (!isAdmin) return <div className="admin-gate"><div className="admin-gate-icon"><LockKeyhole size={25} /></div><div className="eyebrow">ЗАКРЫТЫЙ РАЗДЕЛ</div><h2>Только для<br />администраторов.</h2><p>{email ? `Аккаунт ${email} авторизован, но ему не выдана роль администратора.` : "Войдите в аккаунт администратора, чтобы управлять данными POT."}</p><button className="button primary" onClick={onLogin}>{email ? "Проверить доступ" : "Войти в аккаунт"}<ArrowRight size={16} /></button></div>;
+  return <div className="admin-page"><div className="admin-welcome"><div><div className="eyebrow">АДМИНИСТРАТОР / {email}</div><h2>Здесь меняется<br /><span>вся система.</span></h2><p>Правки сохраняются в Supabase и становятся доступны всей команде.</p></div><div className="admin-shield"><ShieldCheck size={46} /><span>ЗАЩИЩЁННЫЙ<br />ДОСТУП</span></div></div><div className="admin-tabs">{(Object.keys(labels) as Array<keyof typeof labels>).map((key) => <button className={section === key ? "active" : ""} key={key} onClick={() => setSection(key)}>{labels[key]}</button>)}</div>
     {section === "prices" && <AdminList title="Позиции прайса" description="Редактируйте цены и описания услуг, запчастей и расходников." kind="price" rows={data.priceItems} onNew={() => onNew("price")} onEdit={(row) => onEdit("price", row)} onDelete={onDelete} render={(row: PriceItem) => <><div><strong>{row.title}</strong><small>{row.category}{row.subtitle ? ` · ${row.subtitle}` : ""}</small></div><b>{row.price || "Не задано"}</b></>} />}
     {section === "rules" && <AdminList title="Диапазоны наценки" description="Числовые диапазоны используются калькулятором ремонта и аутсорса." kind="rule" rows={data.pricingRules} onNew={() => onNew("rule")} onEdit={(row) => onEdit("rule", row)} onDelete={onDelete} render={(row: PricingRule) => <><div><strong>{row.service_type} · {row.kind === "module" ? "Модульный" : "Аутсорс"}</strong><small>{money(row.price_from)} — {row.price_to >= 999999 ? "∞" : money(row.price_to)}</small></div><b>{row.markup_type === "fixed" ? `+ ${money(row.markup)}` : `× ${row.markup}`}</b></>} />}
     {section === "help" && <AdminList title="Статьи базы знаний" description="Правила мастерской, поставщики и инструкции для команды." kind="help" rows={data.helpArticles} onNew={() => onNew("help")} onEdit={(row) => onEdit("help", row)} onDelete={onDelete} render={(row: HelpArticle) => <><div><strong>{row.title}</strong><small>{row.category} · {row.body.slice(0, 76)}{row.body.length > 76 ? "…" : ""}</small></div><b>#{row.sort_order}</b></>} />}

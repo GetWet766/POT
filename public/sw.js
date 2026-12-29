@@ -1,4 +1,4 @@
-const CACHE_NAME = "pot-shell-v1";
+const CACHE_NAME = "pot-shell-v2";
 const APP_SHELL = ["/", "/offline", "/icon.svg"];
 
 self.addEventListener("install", (event) => {

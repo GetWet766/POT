@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Рабочее пространство мастерской Pedant",
     start_url: "/",
     display: "standalone",
-    background_color: "#f4f5f0",
-    theme_color: "#171b19",
+    background_color: "#f4f6f9",
+    theme_color: "#17365d",
     orientation: "any",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
