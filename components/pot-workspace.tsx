@@ -10,6 +10,7 @@ import {
   Wrench, X, Zap, SlidersHorizontal
 } from "lucide-react";
 import { createClient, hasSupabaseEnv } from "@/lib/supabase/client";
+import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import { loadWorkspaceData } from "@/lib/data";
 import { seedData } from "@/lib/seed";
 import { calculateBuyback, calculateModulePrice, calculateOutsourcePrice, buybackChecks } from "@/lib/pricing";
@@ -71,14 +72,14 @@ export function PotWorkspace() {
     refresh();
     const supabase = createClient();
     if (supabase) {
-      supabase.auth.getUser().then(async ({ data: authData }) => {
+      supabase.auth.getUser().then(async ({ data: authData }: { data: { user: User | null } }) => {
         const user = authData.user;
         if (!user) return;
         setEmail(user.email ?? null);
         const profile = await supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle();
         setIsAdmin(Boolean(profile.data?.is_admin));
       });
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const { data: listener } = supabase.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
         setEmail(session?.user.email ?? null);
         if (!session?.user) setIsAdmin(false);
         if (session?.user) {
@@ -466,9 +467,9 @@ function SettingsEditor({ settings, onSave }: { settings: Record<string, any>; o
 }
 
 function EditorModal({ state, onClose, onSave }: { state: EditorState; onClose: () => void; onSave: (value: any) => Promise<void> }) {
-  const [value, setValue] = useState({ ...state.value });
+  const [value, setValue] = useState<Record<string, any>>({ ...state.value });
   const [busy, setBusy] = useState(false);
-  const update = (key: string, next: any) => setValue((prev) => ({ ...prev, [key]: next }));
+  const update = (key: string, next: any) => setValue((prev: Record<string, any>) => ({ ...prev, [key]: next }));
   const submit = async (event: FormEvent) => { event.preventDefault(); setBusy(true); await onSave(value); setBusy(false); };
   const title = ({ price: "Позиция прайса", rule: "Правило расчёта", help: "Статья базы знаний", contact: "Контакт" } as const)[state.kind];
   return <Modal title={title} subtitle="Изменения сохраняются в общей базе POT." onClose={onClose} wide>

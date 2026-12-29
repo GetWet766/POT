@@ -24,6 +24,8 @@
 Нужен Node.js 20.9 или новее.
 
 ```bash
+Пакеты Supabase закреплены на совместимых диапазонах: `@supabase/ssr ^0.12.7` и `@supabase/supabase-js ^2.121.0`.
+
 npm install
 npm run dev
 ```
