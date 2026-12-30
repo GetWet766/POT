@@ -1,189 +1,245 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, X, MapPin, Building2 } from "lucide-react";
 import { usePot } from "@/components/workspace";
 import { Header, Editor, Find, Add, Edit } from "@/components/ui";
+import { Locations } from "@/components/locations";
+import { Suggest } from "@/components/suggest";
 import { getMasters } from "@/lib/database";
 import { matches, stages, type Master } from "@/lib/model";
-function today() {
-  const d = new Date();
-  return new Date(+d - d.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 10);
-}
-function OrderEditor({
+import { devices, services, colors, cleanJob, dateISO } from "@/lib/catalog";
+import type { Records } from "@/lib/records";
+type Order = Records["pot_orders"][number];
+const blank = () => ({
+  service: "",
+  master_id: null as string | null,
+  master_name: "",
+  seq: 0,
+});
+function Form({
   row,
-  masters,
-  warning,
+  group,
   close,
-  update,
+  masters,
 }: {
-  row?: string[];
-  masters: Master[];
-  warning: string;
+  row?: Order;
+  group: string;
   close: () => void;
-  update: (v: string[] | null) => Promise<void>;
+  masters: Master[];
 }) {
-  const { rights, data } = usePot();
-  const [date, device, work, comment, status, previous, uid] = row || [
-    "",
-    "",
-    "",
-    "",
-    "Новый",
-    "",
-    "",
-  ];
-  const [jobs, setJobs] = useState(work.split("\n"));
-  const all = Object.values(data.O).flat();
-  const devices = new Set([
-    ...all.map((r) => r[1]),
-    ...data.P.map((r) => r[2]),
-    "Ноутбук",
-    "ПК",
-    "PS5",
-    "DualSense",
-    "Клавиатура",
-    "Наушники",
-    "Мышь",
-  ]);
-  const suggestions = new Set([
-    "Диагностика",
-    "Замена дисплея",
-    "Замена аккумулятора",
-    "Переклей стекла",
-    "Замена шлейфа",
-    "Замена кабеля",
-    "Пайка",
-    "Чистка",
-    ...data.L.filter(
-      (x) =>
-        !["Доставка", "Скидки", "Доплаты", "Стекло", "Плёнка"].includes(x[0]),
-    ).map((x) => x[1]),
-    ...all.flatMap((x) => x[2].split("\n")).filter(Boolean),
-  ]);
-  async function submit([day, state, model, id, note]: string[]) {
-    const tasks = jobs.map((t) => t.trim()).filter(Boolean);
-    if (!model || (!tasks.length && !row))
-      throw Error("Укажите устройство и работу");
-    await update([
-      day.split("-").reverse().join("."),
-      model,
-      tasks.join("\n"),
-      note,
-      state,
-      masters.find((m) => m.uid === id)?.display_name || (id ? previous : ""),
-      id,
-    ]);
+  const { db, records, refresh, notify, rights } = usePot();
+  const [company, choose] = useState(row?.group_id || group),
+    [category, cat] = useState(row?.category || "Геймпад"),
+    [model, device] = useState(row?.device || ""),
+    [color, paint] = useState(row?.color || "");
+  const [tasks, set] = useState(() =>
+    row?.pot_order_tasks.length
+      ? [...row.pot_order_tasks].sort((a, b) => a.seq - b.seq)
+      : [blank()],
+  );
+  const branch = records.pot_order_groups.find(
+    (g) => g.id === company,
+  )?.branch_id;
+  const options =
+    category === "Телефон"
+      ? [
+          ...new Set(
+            records.pot_mos_prices
+              .map((p) => p.model)
+              .filter((t) => !/ipad|watch|tab |mediapad/i.test(t)),
+          ),
+        ]
+      : devices[category] || [];
+  async function submit([day, status, tag, notes]: string[]) {
+    if (
+      !model.trim() ||
+      !company ||
+      !tasks.length ||
+      tasks.some((t) => !t.service.trim())
+    )
+      throw Error("Укажите юрлицо, устройство и работы");
+    const { error } = await db.rpc("pot_save_order", {
+      p_id: row?.id || null,
+      p_rev: row?.rev || null,
+      p_order: {
+        group_id: company,
+        received_on: day || null,
+        status,
+        device: model.trim(),
+        category,
+        color: color.trim(),
+        asset_tag: tag,
+        notes,
+      },
+      p_tasks: tasks.map((t) => ({
+        service: t.service.trim(),
+        master_id: t.master_id,
+      })),
+    });
+    if (error)
+      throw Error(
+        error.code === "40001"
+          ? "Заказ уже изменён. Обновите список."
+          : error.code === "23514"
+            ? "Проверьте назначение мастеров."
+            : "Не удалось сохранить заказ. Проверьте доступ и миграцию.",
+      );
+    await refresh();
+    notify("Заказ сохранён");
+  }
+  async function remove() {
+    if (!row) return;
+    const { data, error } = await db
+      .from("pot_orders")
+      .delete()
+      .eq("id", row.id)
+      .eq("rev", row.rev)
+      .select("id");
+    if (error || !data?.length) throw Error("Заказ изменён или нет доступа");
+    await refresh();
+    notify("Заказ удалён");
   }
   return (
     <Editor
-      title={row ? "Изменить заказ" : "Новый заказ"}
+      title={row ? "Заказ юрлица" : "Новый заказ юрлица"}
       close={close}
       submit={submit}
-      remove={rights.admin && row ? () => update(null) : undefined}
+      remove={rights.admin && row ? remove : undefined}
     >
+      <label>
+        Юридическое лицо
+        <select
+          required
+          value={company}
+          onChange={(e) => choose(e.target.value)}
+        >
+          <option value="">Выберите организацию</option>
+          {records.pot_order_groups.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <small>
+        {records.pot_branches.find((b) => b.id === branch)?.name ||
+          "Точка не назначена"}
+      </small>
       <div className="pair">
         <label>
           Дата
           <input
-            type="date"
             name="date"
+            type="date"
             required={!row}
-            defaultValue={row ? date.split(".").reverse().join("-") : today()}
+            defaultValue={row ? row.received_on || "" : dateISO(new Date())}
           />
         </label>
         <label>
           Статус
-          <select name="status" defaultValue={status}>
-            {[...new Set([...stages, status])].map((t) => (
+          <select name="status" defaultValue={row?.status || stages[0]}>
+            {stages.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>
         </label>
       </div>
-      <label>
-        Устройство
-        <input
-          name="device"
-          required
-          autoComplete="off"
-          list="devices"
-          placeholder="Модель или номер устройства"
-          defaultValue={device}
-        />
-      </label>
-      <datalist id="devices">
-        {[...devices].map((t) => (
-          <option key={t}>{t}</option>
-        ))}
-      </datalist>
-      <b>Работы</b>
-      {jobs.map((job, i) => (
-        <div key={i} className="job">
-          <input
-            aria-label="Работа"
-            list="jobs"
-            value={job}
-            placeholder="Выберите или введите работу"
-            onChange={(e) =>
-              setJobs(jobs.map((t, j) => (i === j ? e.target.value : t)))
+      <h3>Устройство</h3>
+      <div className="pair">
+        <label>
+          Категория
+          <select value={category} onChange={(e) => cat(e.target.value)}>
+            {Object.keys(devices).map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Инвентарный №<input name="tag" defaultValue={row?.asset_tag} />
+        </label>
+      </div>
+      <Suggest
+        label="Модель"
+        value={model}
+        options={options}
+        change={device}
+        required
+      />
+      <Suggest label="Цвет" value={color} options={colors} change={paint} />
+      <h3>Работы и исполнители</h3>
+      {tasks.map((t, i) => (
+        <div className="jobcard" key={i}>
+          <header>
+            <b>Работа {i + 1}</b>
+            {tasks.length > 1 && (
+              <button
+                type="button"
+                className="round"
+                aria-label="Убрать работу"
+                onClick={() => set(tasks.filter((_, k) => k !== i))}
+              >
+                <X />
+              </button>
+            )}
+          </header>
+          <Suggest
+            label="Услуга"
+            options={services}
+            value={t.service}
+            required
+            change={(v) =>
+              set(tasks.map((x, k) => (k === i ? { ...x, service: v } : x)))
             }
           />
-          <button
-            type="button"
-            className="round"
-            aria-label="Убрать работу"
-            onClick={() => setJobs(jobs.filter((_, j) => j !== i))}
-          >
-            <X />
-          </button>
+          <label>
+            Мастер
+            <select
+              value={t.master_id || ""}
+              onChange={(e) =>
+                set(
+                  tasks.map((x, k) =>
+                    k === i ? { ...x, master_id: e.target.value || null } : x,
+                  ),
+                )
+              }
+            >
+              <option value="">Не назначен</option>
+              {masters.map((m) => (
+                <option key={m.uid} value={m.uid}>
+                  {m.display_name}
+                </option>
+              ))}
+              {t.master_id && !masters.some((m) => m.uid === t.master_id) && (
+                <option value={t.master_id}>
+                  {t.master_name} · проверьте назначение
+                </option>
+              )}
+            </select>
+          </label>
         </div>
       ))}
-      <datalist id="jobs">
-        {[...suggestions].map((t) => (
-          <option key={t}>{t}</option>
-        ))}
-      </datalist>
       <button
         type="button"
         className="link"
-        onClick={() => setJobs([...jobs, ""])}
+        onClick={() => set([...tasks, blank()])}
       >
         <Plus />
         Добавить работу
       </button>
       <label>
-        Мастер
-        <select name="master" defaultValue={uid}>
-          <option value="">Не назначен</option>
-          {masters.map((m) => (
-            <option key={m.uid} value={m.uid}>
-              {m.display_name}
-            </option>
-          ))}
-          {uid && !masters.some((m) => m.uid === uid) && (
-            <option value={uid}>{previous} (ранее назначен)</option>
-          )}
-        </select>
-      </label>
-      <small>
-        {warning ||
-          (!masters.length ? "Нет аккаунтов с должностью «Мастер»." : "")}
-      </small>
-      <label>
         Комментарий
-        <textarea name="comment" className="short" defaultValue={comment} />
+        <textarea name="notes" className="short" defaultValue={row?.notes} />
       </label>
     </Editor>
   );
 }
 export default function Orders() {
-  const { rights, data, save, db } = usePot();
-  const [group, setGroup] = useState(Object.keys(data.O)[0]),
+  const { db, records, rights } = usePot();
+  const [group, select] = useState(""),
+    [branch, filter] = useState(""),
     [stage, setStage] = useState(""),
-    [query, setQuery] = useState(""),
-    [editing, edit] = useState<number | null>(null),
+    [query, search] = useState(""),
+    [editing, edit] = useState<Order | null | undefined>(),
     [masters, setMasters] = useState<Master[]>([]),
     [warning, setWarning] = useState("");
   useEffect(() => {
@@ -196,87 +252,132 @@ export default function Orders() {
         }
       })
       .catch(() => {
-        if (active) {
-          setMasters([]);
-          setWarning("Проверьте функцию pot_masters в Supabase.");
-        }
+        if (active) setWarning("Список мастеров недоступен");
       });
     return () => {
       active = false;
     };
   }, [db, editing]);
-  const rows = data.O[group];
-  const visible = rows
-    .map((r, j) => ({
-      r,
-      j,
-      master:
-        masters.find((m) => m.uid === r[6])?.display_name ||
-        r[5] ||
-        "Не назначен",
+  const companies = records.pot_order_groups.filter(
+    (g) => !branch || g.branch_id === branch,
+  );
+  const visible = records.pot_orders
+    .map((o) => ({
+      o,
+      g: companies.find((c) => c.id === o.group_id),
+      tasks: [...o.pot_order_tasks]
+        .sort((a, b) => a.seq - b.seq)
+        .map((t) => [
+          cleanJob(t.service),
+          masters.find((m) => m.uid === t.master_id)?.display_name ||
+            t.master_name ||
+            "Не назначен",
+        ]),
     }))
     .filter(
-      ({ r, master }) =>
-        (!stage || r[4] === stage) &&
-        matches([...r.slice(0, 5), master], query),
+      ({ o, g, tasks }) =>
+        g &&
+        (!group || o.group_id === group) &&
+        (!stage || o.status === stage) &&
+        matches(
+          [
+            g.name,
+            o.device,
+            o.category,
+            o.color,
+            o.asset_tag,
+            o.notes,
+            ...tasks.flat(),
+          ],
+          query,
+        ),
     );
-  async function update(v: string[] | null) {
-    await save({ key: "O", group, index: editing!, value: v });
-    setStage("");
-    setQuery("");
-  }
   return (
     <>
-      <Header title="Заказы">
-        {rights.orders && <Add label="Заказ" click={() => edit(-1)} />}
+      <Header title="Заказы юрлиц">
+        {rights.orders && <Add label="Заказ" click={() => edit(null)} />}
       </Header>
       <div className="tools">
+        <Find value={query} onChange={search} />
+        <Locations mode="company" />
+      </div>
+      <div className="tools filters">
         <select
-          aria-label="Список заказов"
-          value={group}
+          aria-label="Точка"
+          value={branch}
           onChange={(e) => {
-            setGroup(e.target.value);
-            setQuery("");
+            filter(e.target.value);
+            select("");
           }}
         >
-          {Object.keys(data.O).map((k) => (
-            <option key={k}>{k}</option>
+          <option value="">Все точки</option>
+          {records.pot_branches.map((b) => (
+            <option value={b.id} key={b.id}>
+              {b.name}
+            </option>
           ))}
         </select>
-        <Find value={query} onChange={setQuery} />
+        <select
+          aria-label="Юрлицо"
+          value={group}
+          onChange={(e) => select(e.target.value)}
+        >
+          <option value="">Все юрлица</option>
+          {companies.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </select>
         <select
           aria-label="Статус"
           value={stage}
           onChange={(e) => setStage(e.target.value)}
         >
           <option value="">Все статусы</option>
-          {stages.map((s) => (
-            <option key={s}>{s}</option>
+          {stages.map((t) => (
+            <option key={t}>{t}</option>
           ))}
         </select>
       </div>
-      {!visible.length && <p>Записей нет</p>}
-      {visible.map(({ r, j, master }) => (
-        <div className="order" key={j}>
-          <div>
+      {warning && <p>{warning}</p>}
+      {!visible.length && <p>Заказов нет</p>}
+      {visible.map(({ o, g, tasks }) => (
+        <div key={o.id} className="workorder">
+          <header>
             <small>
-              {r[0] || "Без даты"} · {master}
+              <Building2 />
+              {g?.name} ·{" "}
+              {records.pot_branches.find((b) => b.id === g?.branch_id)?.name ||
+                "Без точки"}{" "}
+              · {o.received_on?.split("-").reverse().join(".") || "Без даты"}
             </small>
-            <b>{r[1]}</b>
-            <p className="comment">{r[2]}</p>
-            <small className="comment">{r[3]}</small>
-          </div>
-          <b className={"stage st" + stages.indexOf(r[4])}>{r[4]}</b>
-          {rights.orders && <Edit click={() => edit(j)} />}
+            {rights.orders && <Edit click={() => edit(o)} />}
+          </header>
+          <header>
+            <h2>{o.device}</h2>
+            <b className={"stage st" + stages.indexOf(o.status)}>{o.status}</b>
+          </header>
+          <small>
+            {[o.category, o.color, o.asset_tag && "№ " + o.asset_tag]
+              .filter(Boolean)
+              .join(" · ")}
+          </small>
+          {tasks.map(([service, name], i) => (
+            <div key={i} className="workline">
+              <span>{service}</span>
+              <b>{name}</b>
+            </div>
+          ))}
+          {o.notes && <small className="comment">{o.notes}</small>}
         </div>
       ))}
-      {rights.orders && editing !== null && (
-        <OrderEditor
-          row={rows[editing]}
+      {editing !== undefined && (
+        <Form
+          row={editing || undefined}
           masters={masters}
-          warning={warning}
-          close={() => edit(null)}
-          update={update}
+          group={group || companies[0]?.id || ""}
+          close={() => edit(undefined)}
         />
       )}
     </>

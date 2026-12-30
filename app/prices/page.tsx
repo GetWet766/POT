@@ -1,6 +1,15 @@
 "use client";
 import { useState } from "react";
-import { Clock3 } from "lucide-react";
+import {
+  Clock3,
+  ArrowUpRight,
+  Layers,
+  BookOpen,
+  Smartphone,
+  Tag,
+  Check,
+  Copy,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { usePot } from "@/components/workspace";
 import { Header, Editor, Tabs, Add, Edit, Find } from "@/components/ui";
@@ -13,6 +22,7 @@ export default function Prices() {
     [filter, setFilter] = useState(""),
     [query, setQuery] = useState(""),
     [editing, edit] = useState<number | null>(null);
+  const [limit, more] = useState(40);
   const key = tab ? "L" : "P",
     rows = data[key],
     offset = tab ? 0 : 1;
@@ -68,80 +78,110 @@ export default function Prices() {
       <Header title="Прайс-лист">
         {rights.admin && <Add click={() => edit(-1)} />}
       </Header>
-      <Tabs
-        labels={["MOS LCD · Переклей", "Из справки"]}
-        index={tab}
-        change={(i) => {
-          setTab(i);
-          clear();
-        }}
-      />
+      <div className="pricebar">
+        {["Переклей MOS LCD", "Прайс сервиса"].map((t, i) => (
+          <button
+            key={i}
+            className={tab === i ? "current" : ""}
+            onClick={() => {
+              setTab(i);
+              clear();
+              more(40);
+            }}
+          >
+            {i ? <BookOpen /> : <Layers />}
+            <span>
+              {t}
+              <small>{i ? "Работы и товары" : "С наценкой для клиента"}</small>
+            </span>
+            {tab === i && <Check />}
+          </button>
+        ))}
+      </div>
       <div className="tools">
-        <Find value={query} onChange={setQuery} />
-        <select
-          aria-label="Категория"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        >
-          <option value="">{tab ? "Все категории" : "Все марки"}</option>
-          {groups.map((g) => (
-            <option key={g}>{g}</option>
-          ))}
-        </select>
+        <Find
+          value={query}
+          onChange={(v) => {
+            setQuery(v);
+            more(40);
+          }}
+        />
+        <span className="count">
+          {visible.length} из {rows.length}
+        </span>
+      </div>
+      <div className="chips">
+        {["", ...groups].map((t) => (
+          <button
+            key={t}
+            className={filter === t ? "chosen" : ""}
+            onClick={() => {
+              setFilter(t);
+              more(40);
+            }}
+          >
+            {t || (tab ? "Все категории" : "Все марки")}
+          </button>
+        ))}
       </div>
       {!tab && (
-        <>
-          <div className="notice">
-            <Clock3 />
-            Сроки узнавать в группе
-          </div>
-          <div className="line heading">
-            <span>Модель и работа</span>
-            <span>MOS LCD</span>
-            <span>Клиенту</span>
-          </div>
-        </>
+        <p className="timing">
+          <Clock3 />
+          Сроки узнавать в группе
+        </p>
       )}
       {!visible.length && <p>Записей нет</p>}
-      {visible.map(({ r, j }) => {
-        if (tab)
+      <div className="catalog">
+        {visible.slice(0, limit).map(({ r, j }) => {
+          const model = tab ? r[1] : r[2],
+            job = tab ? r[0] : r[3],
+            notes = tab ? r[3] : r[5],
+            price = tab ? r[2] : r[4],
+            q = tab ? null : quote(data, numeric(price)),
+            prefix = /^от/i.test(price) ? "от " : "";
           return (
-            <div className="order" key={j}>
-              <div>
-                <small>{r[0]}</small>
-                <b>{r[1]}</b>
-                <small>{r[3]}</small>
-              </div>
-              <b className="tariff">
-                {/^-?\d+$/.test(r[2]) ? money(+r[2]) : r[2]}
-              </b>
-              {rights.admin && <Edit click={() => edit(j)} />}
+            <div key={j} className="rate">
+              <header>
+                <i className="symbol">{tab ? <Tag /> : <Smartphone />}</i>
+                <span>
+                  <small>{job}</small>
+                  <b>{model}</b>
+                </span>
+                {rights.admin && <Edit click={() => edit(j)} />}
+              </header>
+              {notes && <small>{notes}</small>}
+              {tab ? (
+                <div className="localprice">
+                  {/^-?\d+$/.test(price) ? money(+price) : price}
+                </div>
+              ) : (
+                <div className="comparison">
+                  <div>
+                    <small>MOS LCD</small>
+                    {q ? prefix + money(numeric(price)) : price}
+                  </div>
+                  {q ? (
+                    <button title="Перейти к расчёту" onClick={() => select(r)}>
+                      <div>
+                        <small>Клиенту</small>
+                        {prefix + money(q.total)}
+                      </div>
+                      <ArrowUpRight />
+                    </button>
+                  ) : (
+                    <span>По запросу</span>
+                  )}
+                </div>
+              )}
             </div>
           );
-        const [, , model, job, p, extra] = r,
-          q = quote(data, numeric(p)),
-          prefix = /^от/i.test(p) ? "от " : "";
-        return (
-          <div key={j} className="line">
-            <div>
-              <b>{model}</b>
-              <small>
-                {job}
-                {extra && " · " + extra}
-              </small>
-            </div>
-            <span>{q ? prefix + money(numeric(p)) : p}</span>
-            {q ? (
-              <button className="link" onClick={() => select(r)}>
-                {prefix + money(q.total)}
-              </button>
-            ) : (
-              <span>По запросу</span>
-            )}
-            {rights.admin && <Edit click={() => edit(j)} />}
-          </div>
-        );
-      })}
+        })}
+      </div>
+      {visible.length > limit && (
+        <button className="primary more" onClick={() => more(limit + 40)}>
+          Показать ещё {Math.min(40, visible.length - limit)}
+        </button>
+      )}
       {rights.admin && editing !== null && (
         <Editor
           title={editing < 0 ? "Добавить позицию" : "Изменить позицию"}

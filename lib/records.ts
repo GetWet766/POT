@@ -1,7 +1,14 @@
 import type { Workbook } from "./model";
 import { numeric } from "./calculation";
 export type RecordRef = { id: string; rev: number };
+export type Task = {
+  seq: number;
+  service: string;
+  master_id: string | null;
+  master_name: string;
+};
 export type Rows = {
+  pot_branches: { name: string; address: string };
   pot_mos_prices: {
     brand: string;
     model: string;
@@ -22,18 +29,20 @@ export type Rows = {
     purpose: string;
     address: string;
     contact: string;
+    categories: string[];
   };
   pot_articles: { title: string; content: string };
-  pot_order_groups: { name: string };
+  pot_order_groups: { name: string; branch_id: string | null };
   pot_orders: {
     group_id: string;
     received_on: string | null;
     device: string;
-    jobs: string[];
+    category: string;
+    color: string;
+    asset_tag: string;
+    pot_order_tasks: Task[];
     notes: string;
     status: string;
-    master_id: string | null;
-    master_name: string;
   };
   pot_shifts: {
     month_label: string;
@@ -68,21 +77,32 @@ export type Change =
 export function tablesFor(route: string): Table[] {
   switch (route) {
     case "/orders":
-      return ["pot_order_groups", "pot_orders", "pot_mos_prices", "pot_prices"];
+      return [
+        "pot_branches",
+        "pot_order_groups",
+        "pot_orders",
+        "pot_mos_prices",
+        "pot_prices",
+      ];
     case "/prices":
       return ["pot_mos_prices", "pot_prices", "pot_calculations"];
     case "/schedule":
-      return ["pot_shifts"];
+      return ["pot_shifts", "pot_branches"];
     case "/help":
       return ["pot_articles"];
     case "/contacts":
       return ["pot_contacts"];
+    case "/":
+      return ["pot_calculations"];
+    case "/settings":
+      return ["pot_branches", "pot_order_groups", "pot_calculations"];
     default:
       return ["pot_calculations"];
   }
 }
 export function emptyRecords(): Records {
   return {
+    pot_branches: [],
     pot_mos_prices: [],
     pot_prices: [],
     pot_contacts: [],
@@ -93,29 +113,9 @@ export function emptyRecords(): Records {
     pot_calculations: [],
   };
 }
-function groupId(rows: Records, name: string) {
-  const group = rows.pot_order_groups.find((x) => x.name === name);
-  if (!group) throw Error("Группа заказов не найдена");
-  return group.id;
-}
 // Keep the display format independent of database types and keys.
 export function toView(rows: Records): Workbook {
-  const O: Workbook["O"] = Object.fromEntries(
-    rows.pot_order_groups.map(({ name, id }) => [
-      name,
-      rows.pot_orders
-        .filter((o) => o.group_id === id)
-        .map((o) => [
-          o.received_on?.split("-").reverse().join(".") || "",
-          o.device,
-          o.jobs.join("\n"),
-          o.notes,
-          o.status,
-          o.master_name,
-          o.master_id || "",
-        ]),
-    ]),
-  );
+  const O = {};
   const S: Workbook["S"] = Object.create(null);
   for (const s of rows.pot_shifts) {
     const roster = (S[s.month_label] ??= []);
@@ -126,13 +126,14 @@ export function toView(rows: Records): Workbook {
     }
     line[2][s.day_no - 1] = s.state;
   }
-  const { fees, wear, ...tariffs } = Object.fromEntries(
+  const { fees, wear, laptopFees, ...tariffs } = Object.fromEntries(
     rows.pot_calculations.map((r) => [r.name, r.parameters]),
   );
   return {
     O,
     S,
     F: fees as Workbook["F"],
+    laptopFees: laptopFees as number[],
     B: wear as Workbook["B"],
     T: tariffs as Workbook["T"],
     P: rows.pot_mos_prices.map((p) => [
@@ -149,7 +150,13 @@ export function toView(rows: Records): Workbook {
       p.amount === null ? p.price_rule || "" : String(p.amount),
       p.notes,
     ]),
-    C: rows.pot_contacts.map((c) => [c.name, c.purpose, c.address, c.contact]),
+    C: rows.pot_contacts.map((c) => [
+      c.name,
+      c.purpose,
+      c.address,
+      c.contact,
+      ...c.categories,
+    ]),
     H: rows.pot_articles.map((a) => [a.title, a.content]),
   };
 }
@@ -224,26 +231,17 @@ export function mutation(rows: Records, c: Change): Mutation {
     case "C":
       return row(
         "pot_contacts",
-        v && { name: v[0], purpose: v[1], address: v[2], contact: v[3] },
+        v && {
+          name: v[0],
+          purpose: v[1],
+          address: v[2],
+          contact: v[3],
+          categories: v.slice(4),
+        },
       );
     case "H":
       return row("pot_articles", v && { title: v[0], content: v[1] });
-    case "O": {
-      const id = groupId(rows, c.group);
-      return row(
-        "pot_orders",
-        v && {
-          group_id: id,
-          received_on: v[0] ? v[0].split(".").reverse().join("-") : null,
-          device: v[1],
-          jobs: v[2] ? v[2].split("\n") : [],
-          notes: v[3],
-          status: v[4],
-          master_name: v[5],
-          master_id: v[6] || null,
-        },
-        rows.pot_orders.filter((r) => r.group_id === id),
-      );
-    }
+    case "O":
+      throw Error("Используйте транзакцию pot_save_order");
   }
 }

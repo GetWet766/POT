@@ -13,6 +13,7 @@ import {
 import { useRouter, usePathname } from "next/navigation";
 import {
   Calculator,
+  History,
   Tags,
   BookOpen,
   ContactRound,
@@ -28,7 +29,7 @@ import { read, write } from "@/lib/database";
 import { emptyRecords, toView, type Change, type Records } from "@/lib/records";
 import type { Workbook } from "@/lib/model";
 import { initial, type Entry, type Draft } from "@/lib/calculation";
-import { Logo, Modal, MenuContext } from "./ui";
+import { Loading, Logo, Modal, MenuContext } from "./ui";
 import { access, canSave } from "@/lib/access";
 const pages = [
   ["/", "Калькулятор", Calculator],
@@ -36,13 +37,16 @@ const pages = [
   ["/help", "Справка", BookOpen],
   ["/contacts", "Контакты", ContactRound],
   ["/schedule", "График", CalendarDays],
-  ["/orders", "Заказы", ClipboardList],
+  ["/orders", "Заказы юрлиц", ClipboardList],
+  ["/changes", "Что нового", History],
   ["/settings", "Настройки", Settings],
 ] as const;
 type Shared = {
   rights: ReturnType<typeof access>;
   userId: string;
   data: Workbook;
+  records: Records;
+  refresh: () => Promise<void>;
 
   db: SupabaseClient;
   save: (d: Change) => Promise<void>;
@@ -146,6 +150,11 @@ export function Workspace({
     <Context.Provider
       value={{
         data: display,
+        records: snapshot.rows,
+        refresh: async () => {
+          const rows = await read(db, path);
+          setSnapshot((prev) => (prev.path === path ? { path, rows } : prev));
+        },
         rights: access(position),
         userId,
 
@@ -202,7 +211,7 @@ export function Workspace({
           ) : snapshot.path === path ? (
             children
           ) : (
-            <p>Загрузка…</p>
+            <Loading />
           )}
         </main>
       </MenuContext.Provider>

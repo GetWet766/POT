@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   History,
+  Laptop,
+  Component,
   Smartphone,
   Boxes,
   HandCoins,
@@ -18,14 +20,25 @@ import {
 } from "lucide-react";
 import { usePot } from "@/components/workspace";
 import { Header, Modal, Tabs } from "@/components/ui";
-import { calculate, types, money, extras, type Draft } from "@/lib/calculation";
+import {
+  tariff,
+  costIndex,
+  calculate,
+  types,
+  money,
+  extras,
+  type Draft,
+} from "@/lib/calculation";
 export default function Calculator() {
   const { rights, data, draft, setDraft, history, remember, notify } = usePot();
   const [panel, setPanel] = useState("");
   const router = useRouter();
-  const { mode, part, cost, flags, source, fault } = draft;
+  const { mode, cost, flags, source, fault } = draft;
+  const part = mode === 3 ? draft.laptop : draft.part,
+    idx = tariff(draft),
+    fieldIndex = costIndex(draft);
   const result = calculate(data, draft),
-    f = data.F;
+    f = mode === 3 ? data.laptopFees! : data.F;
   function change(fn: (x: Draft) => void) {
     const next = structuredClone(draft);
     fn(next);
@@ -35,13 +48,13 @@ export default function Calculator() {
     change((x) => {
       if (mode === 2) {
         x.fault = {};
-        x.cost.fill("", 4);
+        x.cost.fill("", 4, 7);
       } else if (mode === 1) {
         x.source = "";
         x.cost[3] = "";
       } else {
-        x.flags[part].fill(false);
-        x.cost[part] = "";
+        x.flags[idx].fill(false);
+        x.cost[fieldIndex] = "";
       }
     });
   }
@@ -112,6 +125,10 @@ export default function Calculator() {
             <HandCoins />
             Выкуп
           </>,
+          <>
+            <Laptop />
+            Ноутбуки
+          </>,
         ]}
         index={mode}
         change={(mode) => setDraft({ ...draft, mode })}
@@ -120,29 +137,50 @@ export default function Calculator() {
         <div className="card form">
           <header>
             <h2>
-              {["Тип ремонта", "Стоимость аутсорса", "Оценка устройства"][mode]}
+              {
+                [
+                  "Тип ремонта",
+                  "Стоимость аутсорса",
+                  "Оценка устройства",
+                  "Ремонт ноутбука",
+                ][mode]
+              }
             </h2>
             <button className="link" onClick={reset}>
               <RotateCcw />
               Сбросить
             </button>
           </header>
-          {mode === 0 ? (
+          {mode === 0 || mode === 3 ? (
             <>
               <div className="parts">
-                {["Дисплей", "Аккумулятор", "Шлейф / плата"].map((t, i) => (
+                {(mode === 3
+                  ? ["Матрица", "АКБ", "Клавиатура", "Прочее"]
+                  : ["Дисплей", "АКБ", "Шлейф / плата", "Прочее"]
+                ).map((t, i) => (
                   <button
                     key={i}
                     className={part === i ? "picked" : ""}
-                    onClick={() => setDraft({ ...draft, part: i })}
+                    onClick={() =>
+                      setDraft({
+                        ...draft,
+                        [mode === 3 ? "laptop" : "part"]: i,
+                      })
+                    }
                   >
-                    <i style={{ backgroundPosition: 50 * i + "% center" }} />
+                    {i === 3 ? (
+                      <Component className="part-icon" />
+                    ) : mode === 3 && i === 0 ? (
+                      <Laptop className="part-icon" />
+                    ) : (
+                      <i style={{ backgroundPosition: 50 * i + "% center" }} />
+                    )}
                     {t}
                     {part === i && <Check />}
                   </button>
                 ))}
               </div>
-              {field(part, "Стоимость запчасти")}
+              {field(fieldIndex, "Стоимость запчасти")}
               <h2>Дополнительно</h2>
               {[Wrench, TriangleAlert, BadgeCheck].map((Icon, j) => (
                 <label key={j} className="switch">
@@ -152,9 +190,9 @@ export default function Calculator() {
                   <input
                     type="checkbox"
                     role="switch"
-                    checked={flags[part][j]}
+                    checked={flags[idx][j]}
                     onChange={(e) =>
-                      change((x) => (x.flags[part][j] = e.target.checked))
+                      change((x) => (x.flags[idx][j] = e.target.checked))
                     }
                   />
                 </label>
@@ -268,9 +306,8 @@ export default function Calculator() {
                   }}
                 >
                   {h.time} ·{" "}
-                  {types[h.draft.mode ? h.draft.mode + 2 : h.draft.part] ||
-                    "Выкуп"}{" "}
-                  · {money(h.sum)}
+                  {h.draft.mode === 2 ? "Выкуп" : types[tariff(h.draft)]} ·{" "}
+                  {money(h.sum)}
                 </button>
               ))
             ) : (
@@ -283,7 +320,7 @@ export default function Calculator() {
                   ? "Из средней цены вычитаем износ и " +
                     (f[7] + f[8]) +
                     "%. Прибыль учитывает расходы и комиссии."
-                  : (mode
+                  : (mode === 1
                       ? "К базовой цене прибавляем " +
                         f[3] +
                         "%, затем корректировку " +

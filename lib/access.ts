@@ -1,5 +1,5 @@
 import type { Change } from "./records";
-export const positions = ["Мастер", "Менеджер", "Админ", "Сотрудник"];
+export const positions = ["Мастер", "Менеджер", "Админ"];
 export function access(position: string) {
   const role = position.trim().toLowerCase();
   const admin = ["админ", "администратор"].includes(role);

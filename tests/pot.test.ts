@@ -63,25 +63,27 @@ test("Прайс не ищет модели по стоимости", () =>
   assert.ok(!matches(["iPhone 11 Pro Max"], "iPhone 15 Pro Max")));
 test("Калькулятор не запрашивает заказы", () =>
   assert.deepEqual(tablesFor("/"), ["pot_calculations"]));
-test("Заказ сохраняет дату, работы и мастера", () => {
-  const rows = emptyRecords();
-  rows.pot_order_groups.push({ id: "group", rev: 1, name: "Клуб" });
-  const m = mutation(rows, {
-    key: "O",
-    group: "Клуб",
-    index: -1,
-    value: ["01.02.2027", "PS5", "A\nB", "", "Новый", "Иван", "user"],
-  });
-  assert.deepEqual(m.values, {
-    group_id: "group",
-    received_on: "2027-02-01",
-    device: "PS5",
-    jobs: ["A", "B"],
-    notes: "",
-    status: "Новый",
-    master_id: "user",
-    master_name: "Иван",
-  });
+import { cleanJob, devices } from "../lib/catalog";
+import { types } from "../lib/calculation";
+test("Названия устройств и работ", () => {
+  assert.ok(devices.Геймпад.includes("DualShock 4"));
+  assert.equal(cleanJob("1 стика"), "Замена стиков (1 шт)");
+  assert.equal(cleanJob("2 стика"), "Замена стиков (2 шт)");
+});
+test("Независимые тарифы ноутбуков и прочего", () => {
+  const d = initial(),
+    data = { ...sample, T: { ...sample.T }, laptopFees: [...sample.F] };
+  for (const [j, k] of [2, 0, 1, 2, 2].entries()) {
+    data.T[types[j + 4]] = structuredClone(sample.T[types[k]]);
+    d.cost[j + 7] = d.cost[k];
+    assert.equal(
+      calculate(data, { ...d, mode: j ? 3 : 0, laptop: j - 1, part: 3 })?.sum,
+      calculate(sample, { ...d, part: k })?.sum,
+    );
+  }
+  data.laptopFees[6] += 100;
+  assert.equal(calculate(data, { ...d, mode: 3 })?.sum, 5890);
+  assert.equal(calculate(data, d)?.sum, 5790);
 });
 test("Сохранение проверяет ID и версию конкретной строки", async () => {
   const rows = emptyRecords();

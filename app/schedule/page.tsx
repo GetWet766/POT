@@ -1,85 +1,197 @@
 "use client";
 import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Header, Editor } from "@/components/ui";
+import { Locations } from "@/components/locations";
 import { usePot } from "@/components/workspace";
-import { Header, Modal } from "@/components/ui";
-const statuses = ["Выходной", "Рабочий", "Плановый выходной", "Не указан"];
+import { dateISO } from "@/lib/catalog";
+const labels = ["Выходной", "Рабочий", "Плановый выходной", "Не указан"];
 export default function Schedule() {
-  const { rights, data, save } = usePot();
-  const [month, setMonth] = useState(Object.keys(data.S)[0]),
-    [cell, setCell] = useState<[number, number] | null>(null),
-    [error, setError] = useState("");
-  async function change(status: number) {
-    if (!cell) return;
-    const [branch, employee] = data.S[month][cell[0]];
-    try {
-      await save({
-        key: "S",
-        month,
-        branch,
-        employee,
-        day: cell[1] + 1,
-        state: status,
-      });
-      setCell(null);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  const { db, records, rights, notify, refresh } = usePot();
+  const [branch, pick] = useState(records.pot_branches[0]?.name || ""),
+    [month, set] = useState(() => dateISO(new Date()).slice(0, 7)),
+    [day, open] = useState(0);
+  const point = branch || records.pot_branches[0]?.name;
+  const [y, m] = month.split("-").map(Number),
+    first = new Date(y, m - 1, 1),
+    offset = (first.getDay() + 6) % 7,
+    count = new Date(y, m, 0).getDate();
+  const rows = records.pot_shifts.filter(
+    (s) => s.month_label === month && s.branch === point,
+  );
+  const names = [...new Set(rows.map((s) => s.employee))];
+  const people = [...new Set(records.pot_shifts.map((s) => s.employee))];
+  function move(delta: number) {
+    set(dateISO(new Date(y, m - 1 + delta, 1)).slice(0, 7));
   }
+  async function submit(values: string[]) {
+    const changes = names.map((employee, i) => ({
+      employee,
+      state: +values[i],
+    }));
+    const [person, state] = values.slice(names.length);
+    if (person) {
+      if (names.includes(person)) throw Error("Имя уже есть в списке");
+      changes.push({ employee: person, state: +state });
+    }
+    const edits = changes
+      .map((c) => ({
+        ...c,
+        prev: rows.find((r) => r.day_no === day && r.employee === c.employee),
+      }))
+      .filter((c) => c.state !== (c.prev?.state ?? 3));
+    if (!edits.length) return;
+    const { error } = await db.rpc("pot_calendar_day", {
+      p_branch: point,
+      p_month: month,
+      p_day: day,
+      p_changes: edits.map((e) => ({
+        employee: e.employee,
+        state: e.state,
+        rev: e.prev?.rev ?? null,
+      })),
+    });
+    if (error)
+      throw Error(
+        "Не удалось сохранить день. Проверьте права и обновите график.",
+      );
+    await refresh();
+    notify("График обновлён");
+  }
+  const days = Array.from({ length: count }, (_, i) => i + 1);
   return (
     <>
       <Header title="График" />
-      <select
-        aria-label="Месяц"
-        value={month}
-        onChange={(e) => setMonth(e.target.value)}
-      >
-        {Object.keys(data.S).map((t) => (
-          <option key={t}>{t}</option>
-        ))}
-      </select>
-      {rights.manager && <p>Нажмите на день, чтобы изменить смену.</p>}
-      {data.S[month].map(([loc, name, days], i) => (
-        <div className="card shift" key={i}>
-          <b>
-            {loc} · {name}
-          </b>
-          <div>
-            {days.map((v, k) => (
+      <div className="tools">
+        <select
+          aria-label="Точка"
+          value={point || ""}
+          onChange={(e) => pick(e.target.value)}
+        >
+          {records.pot_branches.map((b) => (
+            <option key={b.id}>{b.name}</option>
+          ))}
+        </select>
+        <Locations mode="branch" />
+      </div>
+      {point && (
+        <section className="calendar">
+          <header>
+            <button
+              className="round"
+              aria-label="Предыдущий месяц"
+              onClick={() => move(-1)}
+            >
+              <ChevronLeft />
+            </button>
+            <h2>
+              {first.toLocaleDateString("ru", {
+                month: "long",
+                year: "numeric",
+              })}
+            </h2>
+            <button
+              className="round"
+              aria-label="Следующий месяц"
+              onClick={() => move(1)}
+            >
+              <ChevronRight />
+            </button>
+          </header>
+          <div className="week">
+            {["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((d) => (
+              <small key={d}>{d}</small>
+            ))}
+            {days.map((n) => (
               <button
-                key={k}
-                disabled={!rights.manager}
-                className={"day s" + v}
-                title={statuses[v]}
-                onClick={() => {
-                  setCell([i, k]);
-                  setError("");
-                }}
+                key={n}
+                style={n === 1 ? { gridColumnStart: offset + 1 } : {}}
+                className={
+                  dateISO(new Date(y, m - 1, n)) === dateISO(new Date())
+                    ? "today"
+                    : ""
+                }
+                onClick={() => open(n)}
               >
-                {k + 1}
+                <b>{n}</b>
+                {rows
+                  .filter((r) => r.day_no === n && [1, 2].includes(r.state))
+                  .map((r) => (
+                    <span key={r.id} className={"s" + r.state}>
+                      {r.employee}
+                    </span>
+                  ))}
               </button>
             ))}
           </div>
-        </div>
-      ))}
-      <div className="tools">
-        {statuses.map((x, i) => (
-          <small key={i} className={"day s" + i}>
-            {x}
-          </small>
-        ))}
-      </div>
-      {rights.manager && cell && (
-        <Modal
-          title={data.S[month][cell[0]][1] + " · " + (cell[1] + 1)}
-          close={() => setCell(null)}
+          <div className="tools">
+            <small className="day s1">Рабочий</small>
+            <small className="day s2">Плановый выходной</small>
+            <small>Выберите день для подробностей</small>
+          </div>
+        </section>
+      )}
+      {day > 0 && (
+        <Editor
+          title={
+            point +
+            " · " +
+            day +
+            " " +
+            new Date(y, m - 1, day).toLocaleDateString("ru", { month: "long" })
+          }
+          close={() => open(0)}
+          submit={submit}
+          readOnly={!rights.manager}
         >
-          {statuses.map((t, i) => (
-            <button key={t} className={"item s" + i} onClick={() => change(i)}>
-              {t}
-            </button>
+          {names.map((n) => (
+            <label key={n}>
+              {n}
+              <select
+                disabled={!rights.manager}
+                name="state"
+                defaultValue={
+                  rows.find((r) => r.employee === n && r.day_no === day)
+                    ?.state ?? 3
+                }
+              >
+                {labels.map((l, i) => (
+                  <option key={l} value={i}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
           ))}
-          {error && <output>{error}</output>}
-        </Modal>
+          {!names.length && <p>Смен пока нет</p>}
+          {rights.manager && (
+            <>
+              <label>
+                Добавить в график
+                <input
+                  name="person"
+                  list="people"
+                  placeholder="Имя и фамилия"
+                />
+              </label>
+              <datalist id="people">
+                {people.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </datalist>
+              <label>
+                Смена
+                <select name="state" defaultValue={1}>
+                  {labels.slice(0, 3).map((l, i) => (
+                    <option key={l} value={i}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+        </Editor>
       )}
     </>
   );

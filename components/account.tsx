@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { connect, configured, valid } from "@/lib/database";
 
 import { Workspace } from "./workspace";
-import { Logo } from "./ui";
+import { Loading, Logo } from "./ui";
 type AccountData = { position: string; id: string; email: string };
 export function Account({ children }: { children: ReactNode }) {
   const [db, setDb] = useState<SupabaseClient | null>(null),
@@ -39,7 +39,7 @@ export function Account({ children }: { children: ReactNode }) {
         .select("uid,position")
         .eq("uid", user.id)
         .single();
-      if (membership.error || !membership.data)
+      if (membership.error || !membership.data?.position)
         throw Error("Нет доступа. Проверьте pot_members и подключение.");
       if (id === generation.current)
         setUser({
@@ -84,7 +84,7 @@ export function Account({ children }: { children: ReactNode }) {
         .select("uid,position")
         .eq("uid", user.id)
         .single();
-      if (active && (error || !data))
+      if (active && (error || !data?.position))
         lock("Проверьте доступ к POT и подключение");
       else if (active && data && data.position !== user.position)
         setUser({ ...user, position: data.position });
@@ -104,6 +104,7 @@ export function Account({ children }: { children: ReactNode }) {
     lock();
     await db?.auth.signOut({ scope: "local" });
   }
+  if (busy) return <Loading full />;
   if (db && user)
     return (
       <Workspace

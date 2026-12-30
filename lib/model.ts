@@ -11,6 +11,7 @@ export interface Workbook {
   S: Record<string, Shift[]>;
   T: Record<string, Rule[]>;
   F: number[];
+  laptopFees?: number[];
   B: [string, [string, number][], number][];
 }
 

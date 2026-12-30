@@ -46,12 +46,12 @@ export async function read(
     for (let from = 0; ;) {
       const { data, error } = await db
         .from(table)
-        .select("*")
+        .select(table === "pot_orders" ? "*,pot_order_tasks(*)" : "*")
         .order("sort_order", { ascending: table !== "pot_shifts" })
         .range(from, from + size - 1);
       if (error)
         throw Error(
-          "Проверьте доступ к " + table + " и установку схемы POT v5.",
+          "Проверьте доступ к " + table + " и установку схемы POT v6.",
         );
       if (!data.length) break;
       Object.assign(rows, { [table]: [...rows[table], ...data] });
@@ -62,7 +62,7 @@ export async function read(
   await Promise.all(tablesFor(route).map(fetchTable));
   if (
     tablesFor(route).includes("pot_calculations") &&
-    rows.pot_calculations.length < 6
+    !rows.pot_calculations.some((r) => r.name === "laptopFees")
   )
     throw Error("Нет доступа к тарифам. Проверьте членство в POT и миграцию.");
   return rows;

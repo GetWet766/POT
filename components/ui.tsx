@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Menu, Search, X, Pencil, Plus } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowLeft, Menu, Search, X, Pencil, Plus } from "lucide-react";
 import { createContext, useContext } from "react";
 export const MenuContext = createContext<() => void>(() => {});
 export function Logo() {
@@ -40,22 +41,58 @@ export function Modal({
   close: () => void;
   children: ReactNode;
 }) {
+  const [mobile] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 700px)").matches,
+  );
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const el = ref.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
-  return (
-    <dialog ref={ref} onCancel={close}>
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const el = ref.current;
+    if (!mobile) el?.showModal();
+    return () => {
+      document.body.style.overflow = before;
+      el?.close();
+    };
+  }, [mobile]);
+  const contents = (
+    <>
       <header>
+        {mobile && (
+          <button className="round" aria-label="Назад" onClick={close}>
+            <ArrowLeft />
+          </button>
+        )}
         <h2>{title}</h2>
         <button className="round" onClick={close} aria-label="Закрыть">
           <X />
         </button>
       </header>
-      {children}
+      <div className="panel-content">{children}</div>
+    </>
+  );
+  if (mobile)
+    return createPortal(
+      <section role="region" aria-label={title} className="phone-screen panel">
+        {contents}
+      </section>,
+      document.body,
+    );
+  return (
+    <dialog className="panel" ref={ref} onCancel={close}>
+      {contents}
     </dialog>
+  );
+}
+export function Loading({ full = false }: { full?: boolean }) {
+  return (
+    <div role="status" className={full ? "splash full" : "splash"}>
+      <Logo />
+      <div className="track" />
+      <small>Загружаем рабочее пространство</small>
+    </div>
   );
 }
 export function Editor({
@@ -64,11 +101,13 @@ export function Editor({
   submit,
   children,
   remove,
+  readOnly = false,
 }: {
   title: string;
   close: () => void;
   submit: (v: string[]) => Promise<void>;
   children: ReactNode;
+  readOnly?: boolean;
   remove?: () => Promise<void>;
 }) {
   const [error, setError] = useState(""),
@@ -89,16 +128,26 @@ export function Editor({
         onSubmit={(e) => {
           e.preventDefault();
           const vals = Array.from(new FormData(e.currentTarget).values(), (v) =>
-            String(v).trim(),
+            String(v),
           );
-          run(() => submit(vals));
+          run(() =>
+            submit(
+              e.target instanceof HTMLFormElement &&
+                e.target.querySelector('input[type="password"]')
+                ? vals
+                : vals.map((x) => x.trim()),
+            ),
+          );
         }}
       >
-        {children}
-        <div className="tools">
-          <button disabled={busy} className="primary">
-            {busy ? "Сохранение…" : "Сохранить"}
-          </button>
+        <div className="edit-scroll">{children}</div>
+        <div className="tools actions-fixed">
+          {error && <output>{error}</output>}
+          {!readOnly && (
+            <button disabled={busy} className="primary">
+              {busy ? "Сохранение…" : "Сохранить"}
+            </button>
+          )}
           {remove && (
             <button
               type="button"
@@ -112,7 +161,6 @@ export function Editor({
             </button>
           )}
         </div>
-        {error && <output>{error}</output>}
       </form>
     </Modal>
   );

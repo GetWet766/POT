@@ -1,4 +1,15 @@
 "use client";
+import { Profile } from "@/components/profile";
+import { Locations } from "@/components/locations";
+import {
+  UserRound,
+  Users,
+  MapPin,
+  Calculator,
+  ChevronRight,
+  History,
+} from "lucide-react";
+import Link from "next/link";
 import { Team } from "@/components/team";
 import { useState } from "react";
 import { Download, LogOut, SlidersHorizontal } from "lucide-react";
@@ -6,7 +17,12 @@ import { usePot } from "@/components/workspace";
 import { Header, Editor } from "@/components/ui";
 import { types, extras } from "@/lib/calculation";
 import type { Rule } from "@/lib/model";
-const panels = [...types, "Доплаты, округление и выкуп", "Износ устройства"];
+const panels = [
+  ...types,
+  "Доплаты, округление и выкуп",
+  "Износ устройства",
+  "Ноутбуки · Доплаты и округление",
+];
 const labels = [
   ...extras.map((t) => t + ", %"),
   "Аутсорс, %",
@@ -34,6 +50,7 @@ function field(v: number, min = 0) {
 }
 export default function Settings() {
   const { rights, data, save, install, logout } = usePot();
+  const [section, choose] = useState(0);
   const [panel, setPanel] = useState(-1);
   const name = types[panel],
     rules = data.T[name];
@@ -51,9 +68,13 @@ export default function Settings() {
       )
         throw Error("Границы должны расти до 999999 или выше");
       return save({ key: "formula", name, value: updated });
-    } else if (panel === 4)
+    } else if (panel === 9)
       return save({ key: "formula", name: "fees", value: v.map(Number) });
-    else
+    else if (panel === 11) {
+      const next = [...data.laptopFees!];
+      [0, 1, 2, 5, 6].forEach((j, i) => (next[j] = +v[i]));
+      return save({ key: "formula", name: "laptopFees", value: next });
+    } else
       for (const row of wear) {
         row[2] = Number(v.shift());
         for (const item of row[1]) item[1] = Number(v.shift());
@@ -63,30 +84,72 @@ export default function Settings() {
   return (
     <>
       <Header title="Настройки" />
-      {rights.admin && (
-        <>
-          <Team />
-          <div className="card">
-            <h2>Формулы и наценки</h2>
-            {panels.map((t, i) => (
-              <button className="item" key={t} onClick={() => setPanel(i)}>
-                <SlidersHorizontal />
-                {t}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-      <p>
-        <button className="soft" onClick={install}>
-          <Download />
-          Установить POT
-        </button>
-      </p>
-      <button className="soft" onClick={logout}>
-        <LogOut />
-        Выйти
-      </button>
+      <div className="prefs">
+        <div className="card prefnav">
+          {[UserRound, MapPin, Users, Calculator].map(
+            (Icon, i) =>
+              (i === 0 || (i === 1 && rights.manager) || rights.admin) && (
+                <button
+                  key={i}
+                  onClick={() => choose(i)}
+                  className={section === i ? "pref current" : "pref"}
+                >
+                  <Icon />
+                  <span>
+                    {["Профиль", "Точки и юрлица", "Команда", "Тарифы"][i]}
+                  </span>
+                  <ChevronRight />
+                </button>
+              ),
+          )}
+          <Link className="pref" href="/changes">
+            <History />
+            <span>Что нового</span>
+            <ChevronRight />
+          </Link>
+          <button className="pref" onClick={install}>
+            <Download />
+            Установить POT
+          </button>
+          <button className="pref" onClick={logout}>
+            <LogOut />
+            Выйти
+          </button>
+        </div>
+        <section>
+          {section === 0 ? (
+            <Profile />
+          ) : section === 1 ? (
+            <Locations />
+          ) : section === 2 && rights.admin ? (
+            <Team />
+          ) : (
+            rights.admin && (
+              <>
+                {[
+                  [0, 1, 2, 4, 3, 9, 10],
+                  [5, 6, 7, 8, 11],
+                ].map((list, i) => (
+                  <div className="card team" key={i}>
+                    <h2>{i ? "Ноутбуки" : "Телефоны и выкуп"}</h2>
+                    {list.map((k) => (
+                      <button
+                        className="pref"
+                        key={k}
+                        onClick={() => setPanel(k)}
+                      >
+                        <SlidersHorizontal />
+                        <span>{panels[k].replace(/^Ноутбук[и]? · /, "")}</span>
+                        <ChevronRight />
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </>
+            )
+          )}
+        </section>
+      </div>
       {rights.admin && panel >= 0 && (
         <Editor
           title={panels[panel]}
@@ -113,7 +176,14 @@ export default function Settings() {
                 </div>
               ))}
             </>
-          ) : panel === 4 ? (
+          ) : panel === 11 ? (
+            [0, 1, 2, 5, 6].map((k) => (
+              <label key={k}>
+                {labels[k]}
+                {field(data.laptopFees![k], k === 5 ? 1 : 0)}
+              </label>
+            ))
+          ) : panel === 9 ? (
             labels.map((t, i) => (
               <label key={i}>
                 {t}

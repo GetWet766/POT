@@ -1,5 +1,15 @@
 import type { Workbook } from "./model";
-export const types = ["Дисплей", "Аккумулятор", "Шлейф плата", "Аутсорсинг"];
+export const types = [
+  "Дисплей",
+  "Аккумулятор",
+  "Шлейф плата",
+  "Аутсорсинг",
+  "Прочее",
+  "Ноутбук · Матрица",
+  "Ноутбук · АКБ",
+  "Ноутбук · Клавиатура",
+  "Ноутбук · Прочее",
+];
 export const extras = [
   "Сложность ремонта",
   "Риски при ремонте",
@@ -14,8 +24,22 @@ export function initial() {
   return {
     mode: 0,
     part: 0,
-    cost: ["790", "570", "1580", "17000", "15000", "1800", "28000"],
-    flags: types.slice(0, 3).map(() => [false, false, true]),
+    cost: [
+      "790",
+      "570",
+      "1580",
+      "17000",
+      "15000",
+      "1800",
+      "28000",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ],
+    laptop: 0,
+    flags: types.map(() => [false, false, true]),
     fault: {} as Record<string, boolean>,
     source: "",
   };
@@ -23,13 +47,13 @@ export function initial() {
 export type Draft = ReturnType<typeof initial>;
 export type Entry = { draft: Draft; sum: number; time: string };
 export function quote(
-  data: Pick<Workbook, "T" | "F">,
+  data: Pick<Workbook, "T" | "F" | "laptopFees">,
   n: number,
   i = 3,
   flags: boolean[] = [],
 ) {
-  const f = data.F,
-    rule = data.T[types[i]].find(([limit]) => n <= limit);
+  const f = i >= 5 ? (data.laptopFees ?? data.F) : data.F,
+    rule = data.T[types[i]]?.find(([limit]) => n <= limit);
   if (!rule || !(n > 0 && n <= 999999)) return null;
   const [, value, op] = rule,
     base = op === "Фикс" ? n + value : n * value;
@@ -40,12 +64,23 @@ export function quote(
   const total = Math.ceil(raw / f[5] - 1e-10) * f[5] + f[6];
   return total > 0 ? { total, base } : null;
 }
-export function calculate(
-  data: Workbook,
-  { mode, part, cost, flags, fault }: Draft,
-) {
-  const i = mode ? mode + 2 : part,
-    n = +cost[i],
+export function tariff(d: Draft) {
+  return d.mode === 3
+    ? 5 + d.laptop
+    : d.mode === 1
+      ? 3
+      : d.part === 3
+        ? 4
+        : d.part;
+}
+export function costIndex(d: Draft) {
+  const i = tariff(d);
+  return d.mode === 2 ? 4 : i >= 4 ? i + 3 : i;
+}
+export function calculate(data: Workbook, draft: Draft) {
+  const { mode, cost, flags, fault } = draft,
+    i = tariff(draft),
+    n = +cost[costIndex(draft)],
     f = data.F;
   if (!(n > 0 && n <= 999999)) return null;
   if (mode === 2) {
@@ -86,7 +121,7 @@ export function calculate(
   return {
     sum: q.total,
     rows: [
-      [mode ? "Аутсорс" : "Запчасть", money(n)],
+      [mode === 1 ? "Аутсорс" : "Запчасть", money(n)],
       ["Базовая наценка", money(q.base - n)],
       ["Доплаты и округление", money(q.total - q.base)],
       ["Доля себестоимости", fmt((n / q.total) * 100) + "%"],
