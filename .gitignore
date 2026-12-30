@@ -1,9 +1,9 @@
-node_modules
-.next
-out
-.env
-.env.local
-.vercel
-*.log
-.DS_Store
+node_modules/
+.next/
+out/
+.env*
+!.env.example
+.vercel/
 *.tsbuildinfo
+*.sql
+next-env.d.ts

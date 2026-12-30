@@ -1,29 +1,17 @@
-import type { Metadata, Viewport } from "next";
-import type { ReactNode } from "react";
 import "./globals.css";
-import { PwaRegister } from "@/components/pwa-register";
-
-export const metadata: Metadata = {
-  title: "POT — Pedant our table",
-  description: "POT — рабочее приложение мастерской Pedant: калькуляторы, прайс, база знаний и контакты.",
-  applicationName: "POT",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "POT" },
-  formatDetection: { telephone: false },
-  icons: { icon: ["/icon.svg", "/icon-192.png", "/icon-512.png"], apple: "/apple-touch-icon.png" },
+import { Account } from "@/components/account";
+export const metadata = {
+  title: "POT · Pedant our table",
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/192.png", apple: "/192.png" },
+  robots: { index: false, follow: false },
 };
-
-export const viewport: Viewport = {
-  themeColor: "#17365d",
-  width: "device-width",
-  initialScale: 1,
-};
-
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export const viewport = { themeColor: "#f3f6fb" };
+export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ru">
       <body>
-        {children}
-        <PwaRegister />
+        <Account>{children}</Account>
       </body>
     </html>
   );
