@@ -4,7 +4,7 @@ import { Plus, X } from "lucide-react";
 import { usePot } from "@/components/workspace";
 import { Header, Editor, Find, Add, Edit } from "@/components/ui";
 import { getMasters } from "@/lib/database";
-import { matches, stages, replaceRow, type Master } from "@/lib/model";
+import { matches, stages, type Master } from "@/lib/model";
 function today() {
   const d = new Date();
   return new Date(+d - d.getTimezoneOffset() * 60000)
@@ -221,10 +221,7 @@ export default function Orders() {
         matches([...r.slice(0, 5), master], query),
     );
   async function update(v: string[] | null) {
-    await save({
-      ...data,
-      O: { ...data.O, [group]: replaceRow(rows, editing!, v) },
-    });
+    await save({ key: "O", group, index: editing!, value: v });
     setStage("");
     setQuery("");
   }

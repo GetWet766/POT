@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { usePot } from "./workspace";
 import { Header, Editor, Find, Add, Edit } from "./ui";
-import { matches, replaceRow } from "@/lib/model";
+import { matches } from "@/lib/model";
 function Links({ text }: { text: string }) {
   return text.split(/(https?:\/\/[^\s]+)/g).map((t, i) =>
     i % 2 ? (
@@ -26,7 +26,7 @@ export function Directory({ contacts = false }: { contacts?: boolean }) {
   async function update(v: string[] | null) {
     if (v && (!v[0] || (!contacts && !v[1])))
       throw Error("Заполните обязательные поля");
-    await save({ ...data, [key]: replaceRow(rows, editing!, v) });
+    await save({ key, index: editing!, value: v });
     setQuery("");
   }
   const visible = rows

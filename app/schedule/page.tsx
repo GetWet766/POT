@@ -10,10 +10,16 @@ export default function Schedule() {
     [error, setError] = useState("");
   async function change(status: number) {
     if (!cell) return;
-    const x = structuredClone(data);
-    x.S[month][cell[0]][2][cell[1]] = status;
+    const [branch, employee] = data.S[month][cell[0]];
     try {
-      await save(x);
+      await save({
+        key: "S",
+        month,
+        branch,
+        employee,
+        day: cell[1] + 1,
+        state: status,
+      });
       setCell(null);
     } catch (e) {
       setError((e as Error).message);

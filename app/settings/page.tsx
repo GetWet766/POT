@@ -37,7 +37,7 @@ export default function Settings() {
   const name = types[panel],
     rules = data.T[name];
   async function submit(v: string[]) {
-    const x = structuredClone(data);
+    const wear = structuredClone(data.B);
     if (rules) {
       const updated = rules.map((_, j): Rule => [
         +v[3 * j],
@@ -49,14 +49,15 @@ export default function Settings() {
         updated.at(-1)![0] < 999999
       )
         throw Error("Границы должны расти до 999999 или выше");
-      x.T[name] = updated;
-    } else if (panel === 4) x.F = v.map(Number);
+      return save({ key: "formula", name, value: updated });
+    } else if (panel === 4)
+      return save({ key: "formula", name: "fees", value: v.map(Number) });
     else
-      for (const row of x.B) {
+      for (const row of wear) {
         row[2] = Number(v.shift());
         for (const item of row[1]) item[1] = Number(v.shift());
       }
-    await save(x);
+    await save({ key: "formula", name: "wear", value: wear });
   }
   return (
     <>

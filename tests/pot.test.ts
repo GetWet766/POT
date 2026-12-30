@@ -1,12 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { calculate, initial, quote, numeric } from "../lib/calculation";
-import {
-  normalizeOrder,
-  replaceRow,
-  matches,
-  type Workbook,
-} from "../lib/model";
+import { matches, type Workbook } from "../lib/model";
 import { write, valid } from "../lib/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 const sample: Workbook = {
@@ -63,29 +58,51 @@ test("Выкуп с ограничением износа", () => {
   });
   assert.equal(result?.sum, 7500);
 });
-test("Старый заказ не назначается по инициалам", () => {
-  const row = normalizeOrder(["", "Мышь", "Чистка", "", "готов", "М"]);
-  assert.deepEqual(row.slice(4), ["Готово", "", ""]);
-  assert.match(row[3], /М$/);
-  assert.deepEqual(normalizeOrder(row), row);
+import { emptyRecords, mutation, toView, tablesFor } from "../lib/records";
+test("Прайс не ищет модели по стоимости", () =>
+  assert.ok(!matches(["iPhone 11 Pro Max"], "iPhone 15 Pro Max")));
+test("Калькулятор не запрашивает заказы", () =>
+  assert.deepEqual(tablesFor("/"), ["pot_calculations"]));
+test("Заказ сохраняет дату, работы и мастера", () => {
+  const rows = emptyRecords();
+  rows.pot_order_groups.push({ id: "group", rev: 1, name: "Клуб" });
+  const m = mutation(rows, {
+    key: "O",
+    group: "Клуб",
+    index: -1,
+    value: ["01.02.2027", "PS5", "A\nB", "", "Новый", "Иван", "user"],
+  });
+  assert.deepEqual(m.values, {
+    group_id: "group",
+    received_on: "2027-02-01",
+    device: "PS5",
+    jobs: ["A", "B"],
+    notes: "",
+    status: "Новый",
+    master_id: "user",
+    master_name: "Иван",
+  });
 });
-test("Правка, фильтрация и удаление", () => {
-  const rows = [["iPhone 11 Pro Max", "1500"]];
-  assert.ok(!matches(rows[0].slice(0, 1), "iPhone 15 Pro Max"));
-  const next = replaceRow(rows, -1, ["iPhone 15"]);
-  assert.deepEqual(replaceRow(next, 0, null), rows);
-  assert.equal(rows.length, 1);
-});
-test("Сохранение проверяет ревизию и отклоняет конфликт", async () => {
+test("Сохранение проверяет ID и версию конкретной строки", async () => {
+  const rows = emptyRecords();
+  rows.pot_articles.push({
+    id: "article",
+    rev: 4,
+    title: "Название",
+    content: "Текст",
+  });
+  const filters: Record<string, unknown> = {};
   const stub = {
-    from() {
+    from(t: string) {
+      assert.equal(t, "pot_articles");
       return this;
     },
-    update() {
+    update(data: unknown) {
+      assert.deepEqual(data, { title: "A", content: "B" });
       return this;
     },
-    eq(k: string, v: number) {
-      if (k === "rev") assert.equal(v, 4);
+    eq(k: string, v: unknown) {
+      filters[k] = v;
       return this;
     },
     select() {
@@ -93,8 +110,38 @@ test("Сохранение проверяет ревизию и отклоняе
     },
   };
   await assert.rejects(
-    write(stub as unknown as SupabaseClient, 4, sample),
+    write(stub as unknown as SupabaseClient, rows, {
+      key: "H",
+      index: 0,
+      value: ["A", "B"],
+    }),
     /изменены/,
+  );
+  assert.deepEqual(filters, { id: "article", rev: 4 });
+});
+test("Смена изменяет только выбранный день", () => {
+  const rows = emptyRecords();
+  for (const day of [1, 2])
+    rows.pot_shifts.push({
+      id: String(day),
+      rev: 1,
+      month_label: "Январь",
+      employee: "А",
+      branch: "Б",
+      day_no: day,
+      state: 0,
+    });
+  assert.deepEqual(toView(rows).S["Январь"][0][2], [0, 0]);
+  assert.equal(
+    mutation(rows, {
+      key: "S",
+      month: "Январь",
+      branch: "Б",
+      employee: "А",
+      day: 2,
+      state: 1,
+    }).target?.id,
+    "2",
   );
 });
 test("Принимается только публичный ключ проекта", () => {

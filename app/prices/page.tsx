@@ -4,7 +4,7 @@ import { Clock3 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { usePot } from "@/components/workspace";
 import { Header, Editor, Tabs, Add, Edit, Find } from "@/components/ui";
-import { matches, replaceRow } from "@/lib/model";
+import { matches } from "@/lib/model";
 import { numeric, money, quote } from "@/lib/calculation";
 export default function Prices() {
   const { data, save, setDraft } = usePot(),
@@ -39,7 +39,7 @@ export default function Prices() {
         v = ["Переклей", ...v];
       }
     }
-    await save({ ...data, [key]: replaceRow(rows, editing!, v) });
+    await save({ key, index: editing!, value: v });
     clear();
   }
   function select(r: string[]) {

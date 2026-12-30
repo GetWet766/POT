@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { connect, configured, valid, read } from "@/lib/database";
-import type { Snapshot } from "@/lib/model";
+import { connect, configured, valid } from "@/lib/database";
+
 import { Workspace } from "./workspace";
 import { Logo } from "./ui";
-type AccountData = { id: string; email: string; snapshot: Snapshot };
+type AccountData = { id: string; email: string };
 export function Account({ children }: { children: ReactNode }) {
   const [db, setDb] = useState<SupabaseClient | null>(null),
     [busy, setBusy] = useState(true),
@@ -34,9 +34,15 @@ export function Account({ children }: { children: ReactNode }) {
         data: { user },
       } = await client.auth.getUser();
       if (!user) return;
-      const snapshot = await read(client);
+      const membership = await client
+        .from("pot_members")
+        .select("uid")
+        .eq("uid", user.id)
+        .single();
+      if (membership.error || !membership.data)
+        throw Error("Нет доступа. Проверьте pot_members и подключение.");
       if (id === generation.current)
-        setUser({ id: user.id, email: user.email || "Профиль", snapshot });
+        setUser({ id: user.id, email: user.email || "Профиль" });
     } catch (e) {
       if (id === generation.current) setError((e as Error).message);
     } finally {
@@ -97,7 +103,7 @@ export function Account({ children }: { children: ReactNode }) {
       <Workspace
         key={user.id}
         db={db}
-        initialData={user.snapshot}
+
         email={user.email}
         logout={logout}
       >

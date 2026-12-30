@@ -4,6 +4,7 @@ import {
   useContext,
   useState,
   useRef,
+  useMemo,
   useEffect,
   type ReactNode,
   type Dispatch,
@@ -23,8 +24,9 @@ import {
   LogOut,
 } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { write } from "@/lib/database";
-import type { Snapshot, Workbook } from "@/lib/model";
+import { read, write } from "@/lib/database";
+import { emptyRecords, toView, type Change, type Records } from "@/lib/records";
+import type { Workbook } from "@/lib/model";
 import { initial, type Entry, type Draft } from "@/lib/calculation";
 import { Logo, Modal, MenuContext } from "./ui";
 const pages = [
@@ -40,7 +42,7 @@ type Shared = {
   data: Workbook;
 
   db: SupabaseClient;
-  save: (d: Workbook) => Promise<void>;
+  save: (d: Change) => Promise<void>;
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
   history: Entry[];
@@ -57,18 +59,22 @@ export function usePot() {
 }
 export function Workspace({
   db,
-  initialData,
+
   email,
   logout,
   children,
 }: {
   db: SupabaseClient;
-  initialData: Snapshot;
+
   email: string;
   logout: () => void;
   children: ReactNode;
 }) {
-  const [snapshot, setSnapshot] = useState(initialData),
+  const [snapshot, setSnapshot] = useState<{ path: string; rows: Records }>({
+      path: "",
+      rows: emptyRecords(),
+    }),
+    [failure, setFailure] = useState(""),
     [draft, setDraft] = useState(initial),
     [history, setHistory] = useState<Entry[]>([]),
     [message, notify] = useState(""),
@@ -96,16 +102,34 @@ export function Workspace({
       prompt.current = null;
     } else setPanel("Установить POT");
   }
-  async function save(next: Workbook) {
+  useEffect(() => {
+    let active = true;
+    setFailure("");
+    read(db, path)
+      .then((rows) => {
+        if (active) setSnapshot({ path, rows });
+      })
+      .catch((e) => {
+        if (active) setFailure(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [db, path]);
+  async function save(next: Change) {
     if (busy.current) throw Error("Дождитесь сохранения");
     busy.current = true;
     try {
-      setSnapshot(await write(db, snapshot.rev, next));
+      const rows = await write(db, snapshot.rows, next);
+      setSnapshot((current) =>
+        current === snapshot ? { path, rows } : current,
+      );
       notify("Изменения сохранены");
     } finally {
       busy.current = false;
     }
   }
+  const display = useMemo(() => toView(snapshot.rows), [snapshot.rows]);
   function navigate(href: string) {
     setOpen(false);
     router.push(href);
@@ -113,7 +137,7 @@ export function Workspace({
   return (
     <Context.Provider
       value={{
-        data: snapshot.body,
+        data: display,
 
         db,
         save,
@@ -157,7 +181,20 @@ export function Workspace({
         onClick={() => setOpen(false)}
       />
       <MenuContext.Provider value={() => setOpen((v) => !v)}>
-        <main>{children}</main>
+        <main key={path}>
+          {failure ? (
+            <>
+              <p>{failure}</p>
+              <button className="primary" onClick={() => location.reload()}>
+                Повторить
+              </button>
+            </>
+          ) : snapshot.path === path ? (
+            children
+          ) : (
+            <p>Загрузка…</p>
+          )}
+        </main>
       </MenuContext.Provider>
       {panel && (
         <Modal title={panel} close={() => setPanel("")}>
