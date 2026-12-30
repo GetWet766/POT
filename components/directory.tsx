@@ -15,7 +15,7 @@ function Links({ text }: { text: string }) {
   );
 }
 export function Directory({ contacts = false }: { contacts?: boolean }) {
-  const { data, save } = usePot();
+  const { rights, data, save } = usePot();
   const [query, setQuery] = useState(""),
     [editing, edit] = useState<number | null>(null);
   const key = contacts ? "C" : "H",
@@ -35,7 +35,7 @@ export function Directory({ contacts = false }: { contacts?: boolean }) {
   return (
     <>
       <Header title={contacts ? "Контакты" : "Справка"}>
-        <Add click={() => edit(-1)} />
+        {rights.manager && <Add click={() => edit(-1)} />}
       </Header>
       <Find value={query} onChange={setQuery} />
       <div className={contacts ? "contacts" : ""}>
@@ -45,7 +45,7 @@ export function Directory({ contacts = false }: { contacts?: boolean }) {
             <div key={j} className="card contact">
               <header>
                 <h2>{r[0]}</h2>
-                <Edit click={() => edit(j)} />
+                {rights.manager && <Edit click={() => edit(j)} />}
               </header>
               <p>{r[1]}</p>
               {r[2]}
@@ -63,14 +63,16 @@ export function Directory({ contacts = false }: { contacts?: boolean }) {
               <article>
                 <Links text={r[1]} />
               </article>
-              <button className="soft" onClick={() => edit(j)}>
-                Изменить
-              </button>
+              {rights.manager && (
+                <button className="soft" onClick={() => edit(j)}>
+                  Изменить
+                </button>
+              )}
             </details>
           ),
         )}
       </div>
-      {editing !== null && (
+      {rights.manager && editing !== null && (
         <Editor
           title={editing < 0 ? "Новая запись" : "Изменить запись"}
           close={() => edit(null)}

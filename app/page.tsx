@@ -20,7 +20,7 @@ import { usePot } from "@/components/workspace";
 import { Header, Modal, Tabs } from "@/components/ui";
 import { calculate, types, money, extras, type Draft } from "@/lib/calculation";
 export default function Calculator() {
-  const { data, draft, setDraft, history, remember, notify } = usePot();
+  const { rights, data, draft, setDraft, history, remember, notify } = usePot();
   const [panel, setPanel] = useState("");
   const router = useRouter();
   const { mode, part, cost, flags, source, fault } = draft;
@@ -296,9 +296,14 @@ export default function Calculator() {
                     f[6] +
                     " ₽."}
               </p>
-              <button className="soft" onClick={() => router.push("/settings")}>
-                Настроить формулы
-              </button>
+              {rights.admin && (
+                <button
+                  className="soft"
+                  onClick={() => router.push("/settings")}
+                >
+                  Настроить формулы
+                </button>
+              )}
             </>
           ) : (
             result && money(result.sum)

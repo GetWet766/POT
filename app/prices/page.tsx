@@ -7,7 +7,7 @@ import { Header, Editor, Tabs, Add, Edit, Find } from "@/components/ui";
 import { matches } from "@/lib/model";
 import { numeric, money, quote } from "@/lib/calculation";
 export default function Prices() {
-  const { data, save, setDraft } = usePot(),
+  const { rights, data, save, setDraft } = usePot(),
     router = useRouter();
   const [tab, setTab] = useState(0),
     [filter, setFilter] = useState(""),
@@ -66,7 +66,7 @@ export default function Prices() {
   return (
     <>
       <Header title="Прайс-лист">
-        <Add click={() => edit(-1)} />
+        {rights.admin && <Add click={() => edit(-1)} />}
       </Header>
       <Tabs
         labels={["MOS LCD · Переклей", "Из справки"]}
@@ -115,7 +115,7 @@ export default function Prices() {
               <b className="tariff">
                 {/^-?\d+$/.test(r[2]) ? money(+r[2]) : r[2]}
               </b>
-              <Edit click={() => edit(j)} />
+              {rights.admin && <Edit click={() => edit(j)} />}
             </div>
           );
         const [, , model, job, p, extra] = r,
@@ -138,11 +138,11 @@ export default function Prices() {
             ) : (
               <span>По запросу</span>
             )}
-            <Edit click={() => edit(j)} />
+            {rights.admin && <Edit click={() => edit(j)} />}
           </div>
         );
       })}
-      {editing !== null && (
+      {rights.admin && editing !== null && (
         <Editor
           title={editing < 0 ? "Добавить позицию" : "Изменить позицию"}
           close={() => edit(null)}

@@ -4,7 +4,7 @@ import { usePot } from "@/components/workspace";
 import { Header, Modal } from "@/components/ui";
 const statuses = ["Выходной", "Рабочий", "Плановый выходной", "Не указан"];
 export default function Schedule() {
-  const { data, save } = usePot();
+  const { rights, data, save } = usePot();
   const [month, setMonth] = useState(Object.keys(data.S)[0]),
     [cell, setCell] = useState<[number, number] | null>(null),
     [error, setError] = useState("");
@@ -37,7 +37,7 @@ export default function Schedule() {
           <option key={t}>{t}</option>
         ))}
       </select>
-      <p>Нажмите на день, чтобы изменить смену.</p>
+      {rights.manager && <p>Нажмите на день, чтобы изменить смену.</p>}
       {data.S[month].map(([loc, name, days], i) => (
         <div className="card shift" key={i}>
           <b>
@@ -47,6 +47,7 @@ export default function Schedule() {
             {days.map((v, k) => (
               <button
                 key={k}
+                disabled={!rights.manager}
                 className={"day s" + v}
                 title={statuses[v]}
                 onClick={() => {
@@ -67,7 +68,7 @@ export default function Schedule() {
           </small>
         ))}
       </div>
-      {cell && (
+      {rights.manager && cell && (
         <Modal
           title={data.S[month][cell[0]][1] + " · " + (cell[1] + 1)}
           close={() => setCell(null)}

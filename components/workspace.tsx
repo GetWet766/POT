@@ -29,6 +29,7 @@ import { emptyRecords, toView, type Change, type Records } from "@/lib/records";
 import type { Workbook } from "@/lib/model";
 import { initial, type Entry, type Draft } from "@/lib/calculation";
 import { Logo, Modal, MenuContext } from "./ui";
+import { access, canSave } from "@/lib/access";
 const pages = [
   ["/", "Калькулятор", Calculator],
   ["/prices", "Прайс-лист", Tags],
@@ -39,6 +40,8 @@ const pages = [
   ["/settings", "Настройки", Settings],
 ] as const;
 type Shared = {
+  rights: ReturnType<typeof access>;
+  userId: string;
   data: Workbook;
 
   db: SupabaseClient;
@@ -58,6 +61,8 @@ export function usePot() {
   return x;
 }
 export function Workspace({
+  position,
+  userId,
   db,
 
   email,
@@ -67,6 +72,8 @@ export function Workspace({
   db: SupabaseClient;
 
   email: string;
+  position: string;
+  userId: string;
   logout: () => void;
   children: ReactNode;
 }) {
@@ -117,6 +124,7 @@ export function Workspace({
     };
   }, [db, path]);
   async function save(next: Change) {
+    if (!canSave(position, next)) throw Error("Недостаточно прав");
     if (busy.current) throw Error("Дождитесь сохранения");
     busy.current = true;
     try {
@@ -138,6 +146,8 @@ export function Workspace({
     <Context.Provider
       value={{
         data: display,
+        rights: access(position),
+        userId,
 
         db,
         save,
@@ -200,7 +210,9 @@ export function Workspace({
         <Modal title={panel} close={() => setPanel("")}>
           {panel === "Профиль" ? (
             <>
-              <p>{email}</p>
+              <p>
+                {email} · {position}
+              </p>
               <button className="soft" onClick={logout}>
                 <LogOut />
                 Выйти

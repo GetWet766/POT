@@ -24,7 +24,7 @@ function OrderEditor({
   close: () => void;
   update: (v: string[] | null) => Promise<void>;
 }) {
-  const { data } = usePot();
+  const { rights, data } = usePot();
   const [date, device, work, comment, status, previous, uid] = row || [
     "",
     "",
@@ -81,7 +81,7 @@ function OrderEditor({
       title={row ? "Изменить заказ" : "Новый заказ"}
       close={close}
       submit={submit}
-      remove={row ? () => update(null) : undefined}
+      remove={rights.admin && row ? () => update(null) : undefined}
     >
       <div className="pair">
         <label>
@@ -179,7 +179,7 @@ function OrderEditor({
   );
 }
 export default function Orders() {
-  const { data, save, db } = usePot();
+  const { rights, data, save, db } = usePot();
   const [group, setGroup] = useState(Object.keys(data.O)[0]),
     [stage, setStage] = useState(""),
     [query, setQuery] = useState(""),
@@ -228,7 +228,7 @@ export default function Orders() {
   return (
     <>
       <Header title="Заказы">
-        <Add label="Заказ" click={() => edit(-1)} />
+        {rights.orders && <Add label="Заказ" click={() => edit(-1)} />}
       </Header>
       <div className="tools">
         <select
@@ -267,10 +267,10 @@ export default function Orders() {
             <small className="comment">{r[3]}</small>
           </div>
           <b className={"stage st" + stages.indexOf(r[4])}>{r[4]}</b>
-          <Edit click={() => edit(j)} />
+          {rights.orders && <Edit click={() => edit(j)} />}
         </div>
       ))}
-      {editing !== null && (
+      {rights.orders && editing !== null && (
         <OrderEditor
           row={rows[editing]}
           masters={masters}

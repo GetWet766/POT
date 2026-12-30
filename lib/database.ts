@@ -51,7 +51,7 @@ export async function read(
         .range(from, from + size - 1);
       if (error)
         throw Error(
-          "Проверьте доступ к " + table + " и установку схемы POT v4.",
+          "Проверьте доступ к " + table + " и установку схемы POT v5.",
         );
       if (!data.length) break;
       Object.assign(rows, { [table]: [...rows[table], ...data] });

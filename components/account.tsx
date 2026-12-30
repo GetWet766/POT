@@ -5,7 +5,7 @@ import { connect, configured, valid } from "@/lib/database";
 
 import { Workspace } from "./workspace";
 import { Logo } from "./ui";
-type AccountData = { id: string; email: string };
+type AccountData = { position: string; id: string; email: string };
 export function Account({ children }: { children: ReactNode }) {
   const [db, setDb] = useState<SupabaseClient | null>(null),
     [busy, setBusy] = useState(true),
@@ -36,13 +36,17 @@ export function Account({ children }: { children: ReactNode }) {
       if (!user) return;
       const membership = await client
         .from("pot_members")
-        .select("uid")
+        .select("uid,position")
         .eq("uid", user.id)
         .single();
       if (membership.error || !membership.data)
         throw Error("Нет доступа. Проверьте pot_members и подключение.");
       if (id === generation.current)
-        setUser({ id: user.id, email: user.email || "Профиль" });
+        setUser({
+          position: membership.data.position,
+          id: user.id,
+          email: user.email || "Профиль",
+        });
     } catch (e) {
       if (id === generation.current) setError((e as Error).message);
     } finally {
@@ -77,11 +81,13 @@ export function Account({ children }: { children: ReactNode }) {
       if (!db || !user || document.hidden) return;
       const { data, error } = await db
         .from("pot_members")
-        .select("uid")
+        .select("uid,position")
         .eq("uid", user.id)
         .single();
       if (active && (error || !data))
         lock("Проверьте доступ к POT и подключение");
+      else if (active && data && data.position !== user.position)
+        setUser({ ...user, position: data.position });
     }
     const timer = setInterval(check, 60000);
     document.addEventListener("visibilitychange", check);
@@ -101,7 +107,9 @@ export function Account({ children }: { children: ReactNode }) {
   if (db && user)
     return (
       <Workspace
-        key={user.id}
+        key={user.id + user.position}
+        position={user.position}
+        userId={user.id}
         db={db}
 
         email={user.email}

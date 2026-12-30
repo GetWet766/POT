@@ -945,3 +945,22 @@ button:disabled {
 .login button {
   margin-top: 14px;
 }
+.team {
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.team header {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.team .row {
+  padding: 8px 0;
+  border-bottom: 1px solid #edf0f6;
+}
+.day:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.day:disabled:hover {
+  filter: none;
+}

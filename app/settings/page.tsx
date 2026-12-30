@@ -1,4 +1,5 @@
 "use client";
+import { Team } from "@/components/team";
 import { useState } from "react";
 import { Download, LogOut, SlidersHorizontal } from "lucide-react";
 import { usePot } from "@/components/workspace";
@@ -32,7 +33,7 @@ function field(v: number, min = 0) {
   );
 }
 export default function Settings() {
-  const { data, save, install, logout } = usePot();
+  const { rights, data, save, install, logout } = usePot();
   const [panel, setPanel] = useState(-1);
   const name = types[panel],
     rules = data.T[name];
@@ -62,15 +63,20 @@ export default function Settings() {
   return (
     <>
       <Header title="Настройки" />
-      <div className="card">
-        <h2>Формулы и наценки</h2>
-        {panels.map((t, i) => (
-          <button className="item" key={t} onClick={() => setPanel(i)}>
-            <SlidersHorizontal />
-            {t}
-          </button>
-        ))}
-      </div>
+      {rights.admin && (
+        <>
+          <Team />
+          <div className="card">
+            <h2>Формулы и наценки</h2>
+            {panels.map((t, i) => (
+              <button className="item" key={t} onClick={() => setPanel(i)}>
+                <SlidersHorizontal />
+                {t}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <p>
         <button className="soft" onClick={install}>
           <Download />
@@ -81,7 +87,7 @@ export default function Settings() {
         <LogOut />
         Выйти
       </button>
-      {panel >= 0 && (
+      {rights.admin && panel >= 0 && (
         <Editor
           title={panels[panel]}
           close={() => setPanel(-1)}

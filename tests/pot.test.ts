@@ -148,3 +148,27 @@ test("Принимается только публичный ключ проек
   assert.equal(valid("https://x.supabase.co", "sb_secret_example"), false);
   assert.equal(valid("https://x.supabase.co", "sb_publishable_example"), true);
 });
+import { access, canSave } from "../lib/access";
+test("Мастер меняет чужие и неназначенные заказы", () => {
+  for (const uid of ["other", ""])
+    assert.ok(
+      canSave("Мастер", {
+        key: "O",
+        group: "g",
+        index: 0,
+        value: ["", "", "", "", "", "", uid],
+      }),
+    );
+  assert.equal(
+    canSave("Мастер", { key: "O", group: "g", index: 0, value: null }),
+    false,
+  );
+});
+test("Разграничение прав сотрудников", () => {
+  assert.equal(access("Сотрудник").orders, false);
+  assert.equal(access("Мастер").manager, false);
+  assert.equal(access("Менеджер").manager, true);
+  assert.equal(access("Менеджер").admin, false);
+  assert.equal(access("Администратор").admin, true);
+  assert.equal(access("Админ").admin, true);
+});
