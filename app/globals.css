@@ -1015,7 +1015,8 @@ textarea {
   appearance: none;
   background-clip: padding-box;
 }
-input:focus-visible,
+/* Composite fields show focus on the rounded wrapper via :focus-within. */
+input:focus-visible:not(.price input, .search input),
 select:focus-visible,
 textarea:focus-visible,
 button:focus-visible {
