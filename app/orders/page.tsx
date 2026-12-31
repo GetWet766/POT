@@ -236,7 +236,9 @@ function Form({
 export default function Orders() {
   const { db, records, rights } = usePot();
   const [group, select] = useState(""),
-    [branch, filter] = useState(""),
+    [branch, filter] = useState(
+      records.pot_branches.find((b) => b.priority === 1)?.id || "",
+    ),
     [stage, setStage] = useState(""),
     [query, search] = useState(""),
     [editing, edit] = useState<Order | null | undefined>(),
@@ -314,6 +316,7 @@ export default function Orders() {
           {records.pot_branches.map((b) => (
             <option value={b.id} key={b.id}>
               {b.name}
+              {b.priority === 1 ? " · Основная" : b.priority ? " · Моя" : ""}
             </option>
           ))}
         </select>

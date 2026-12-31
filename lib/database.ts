@@ -1,3 +1,4 @@
+import { prioritize } from "./branches";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Master } from "./model";
 import {
@@ -39,6 +40,7 @@ export async function getMasters(db: SupabaseClient): Promise<Master[]> {
 export async function read(
   db: SupabaseClient,
   route: string,
+  userId: string,
 ): Promise<Records> {
   const rows = emptyRecords();
   async function fetchTable(table: Table) {
@@ -59,7 +61,22 @@ export async function read(
       if (data.length < size) break;
     }
   }
-  await Promise.all(tablesFor(route).map(fetchTable));
+  const tables = tablesFor(route);
+  const [, { data: links, error: linkError }] = await Promise.all([
+    Promise.all(tables.map(fetchTable)),
+    tables.includes("pot_branches")
+      ? db
+          .from("pot_master_branches")
+          .select("branch_id,priority")
+          .eq("uid", userId)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (linkError)
+    throw Error(
+      "Не удалось загрузить привязки точек. Проверьте миграцию 004_master_branches.sql.",
+    );
+  rows.pot_branches = prioritize(rows.pot_branches, links || []);
+
   if (
     tablesFor(route).includes("pot_calculations") &&
     !rows.pot_calculations.some((r) => r.name === "laptopFees")

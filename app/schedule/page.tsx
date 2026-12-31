@@ -5,12 +5,14 @@ import { Header, Editor } from "@/components/ui";
 import { Locations } from "@/components/locations";
 import { usePot } from "@/components/workspace";
 import { dateISO } from "@/lib/catalog";
+const offStyle = { background: "#e1e6ef", color: "#43536b" };
 const labels = ["Выходной", "Рабочий", "Плановый выходной", "Не указан"];
 export default function Schedule() {
   const { db, records, rights, notify, refresh } = usePot();
   const [branch, pick] = useState(records.pot_branches[0]?.name || ""),
     [month, set] = useState(() => dateISO(new Date()).slice(0, 7)),
-    [day, open] = useState(0);
+    [day, open] = useState(0),
+    [adding, setAdding] = useState(false);
   const point = branch || records.pot_branches[0]?.name;
   const [y, m] = month.split("-").map(Number),
     first = new Date(y, m - 1, 1),
@@ -30,6 +32,7 @@ export default function Schedule() {
       state: +values[i],
     }));
     const [person, state] = values.slice(names.length);
+    if (adding && !person) throw Error("Укажите сотрудника для новой смены");
     if (person) {
       if (names.includes(person)) throw Error("Имя уже есть в списке");
       changes.push({ employee: person, state: +state });
@@ -69,7 +72,10 @@ export default function Schedule() {
           onChange={(e) => pick(e.target.value)}
         >
           {records.pot_branches.map((b) => (
-            <option key={b.id}>{b.name}</option>
+            <option key={b.id} value={b.name}>
+              {b.name}
+              {b.priority === 1 ? " · Основная" : b.priority ? " · Моя" : ""}
+            </option>
           ))}
         </select>
         <Locations mode="branch" />
@@ -111,13 +117,22 @@ export default function Schedule() {
                     ? "today"
                     : ""
                 }
-                onClick={() => open(n)}
+                onClick={() => {
+                  setAdding(!names.length && rights.manager);
+                  open(n);
+                }}
               >
                 <b>{n}</b>
                 {rows
-                  .filter((r) => r.day_no === n && [1, 2].includes(r.state))
+                  .filter((r) => r.day_no === n && r.state !== 3)
                   .map((r) => (
-                    <span key={r.id} className={"s" + r.state}>
+                    <span
+                      key={r.id}
+                      className={"s" + r.state}
+                      title={r.employee + " · " + labels[r.state]}
+                      aria-label={r.employee + " · " + labels[r.state]}
+                      style={r.state === 0 ? offStyle : undefined}
+                    >
                       {r.employee}
                     </span>
                   ))}
@@ -126,6 +141,9 @@ export default function Schedule() {
           </div>
           <div className="tools">
             <small className="day s1">Рабочий</small>
+            <small className="day s0" style={offStyle}>
+              Выходной
+            </small>
             <small className="day s2">Плановый выходной</small>
             <small>Выберите день для подробностей</small>
           </div>
@@ -146,10 +164,10 @@ export default function Schedule() {
         >
           {names.map((n) => (
             <label key={n}>
-              {n}
+              Смена · {n}
               <select
                 disabled={!rights.manager}
-                name="state"
+                name={"shift-" + n}
                 defaultValue={
                   rows.find((r) => r.employee === n && r.day_no === day)
                     ?.state ?? 3
@@ -163,25 +181,38 @@ export default function Schedule() {
               </select>
             </label>
           ))}
-          {!names.length && <p>Смен пока нет</p>}
-          {rights.manager && (
+          {!names.length && !rights.manager && <p>Смен пока нет</p>}
+          {rights.manager && !!names.length && (
+            <button
+              type="button"
+              className="link"
+              aria-expanded={adding}
+              onClick={() => setAdding(!adding)}
+            >
+              {adding ? "Отменить добавление" : "+ Добавить сотрудника"}
+            </button>
+          )}
+          {rights.manager && adding && (
             <>
               <label>
-                Добавить в график
+                Сотрудник
                 <input
                   name="person"
+                  required
                   list="people"
                   placeholder="Имя и фамилия"
                 />
               </label>
               <datalist id="people">
-                {people.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
+                {people
+                  .filter((p) => !names.includes(p))
+                  .map((p) => (
+                    <option key={p}>{p}</option>
+                  ))}
               </datalist>
               <label>
-                Смена
-                <select name="state" defaultValue={1}>
+                Смена нового сотрудника
+                <select name="newState" defaultValue={1}>
                   {labels.slice(0, 3).map((l, i) => (
                     <option key={l} value={i}>
                       {l}

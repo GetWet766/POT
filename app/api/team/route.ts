@@ -44,6 +44,26 @@ export async function POST(request: Request) {
     !positions.includes(input.position)
   )
     return fail("Проверьте имя, адрес и должность", 400);
+  const branches = input.branches ?? [];
+  if (
+    !Array.isArray(branches) ||
+    branches.some(
+      (id) =>
+        typeof id !== "string" ||
+        !/^([a-f0-9]{8}-([a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(id),
+    ) ||
+    new Set(branches).size !== branches.length ||
+    (branches.length && input.position !== "Мастер")
+  )
+    return fail("Проверьте точки", 400);
+  if (branches.length) {
+    const { data, error } = await caller
+      .from("pot_branches")
+      .select("id")
+      .in("id", branches);
+    if (error || data.length !== branches.length)
+      return fail("Обновите список точек", 400);
+  }
   const server = createClient(url, key, options);
   const { data, error } = await server.auth.admin.inviteUserByEmail(
     input.email,
@@ -53,15 +73,20 @@ export async function POST(request: Request) {
       "Не удалось отправить приглашение. Проверьте адрес, лимит писем и наличие аккаунта.",
       400,
     );
-  const { data: row, error: saveError } = await caller
-    .from("pot_members")
-    .insert({
-      uid: data.user.id,
-      position: input.position,
-      display_name: input.name.trim(),
-    })
-    .select("uid,position,display_name")
-    .single();
+  const row = {
+    uid: data.user.id,
+    position: input.position,
+    display_name: input.name.trim(),
+  };
+  const { error: saveError } = await caller.rpc("pot_save_member", {
+    p_uid: row.uid,
+    p_name: row.display_name,
+    p_position: row.position,
+    p_new: true,
+    p_previous_position: null,
+    p_previous: [],
+    p_branches: branches,
+  });
   if (saveError)
     return fail(
       "Приглашение отправлено. Завершите выдачу доступа по UID " + data.user.id,

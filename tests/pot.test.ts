@@ -174,3 +174,15 @@ test("Разграничение прав сотрудников", () => {
   assert.equal(access("Администратор").admin, true);
   assert.equal(access("Админ").admin, true);
 });
+import { prioritize } from "../lib/branches";
+test("Основная точка первая, остальные доступны", () => {
+  const all = [{ id: "A" }, { id: "B" }, { id: "C" }];
+  assert.deepEqual(prioritize(all, []), all);
+  assert.deepEqual(
+    prioritize(all, [
+      { branch_id: "B", priority: 2 },
+      { branch_id: "C", priority: 1 },
+    ]),
+    [{ id: "C", priority: 1 }, { id: "B", priority: 2 }, { id: "A" }],
+  );
+});

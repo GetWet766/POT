@@ -116,7 +116,7 @@ export function Workspace({
   useEffect(() => {
     let active = true;
     setFailure("");
-    read(db, path)
+    read(db, path, userId)
       .then((rows) => {
         if (active) setSnapshot({ path, rows });
       })
@@ -126,7 +126,7 @@ export function Workspace({
     return () => {
       active = false;
     };
-  }, [db, path]);
+  }, [db, path, userId]);
   async function save(next: Change) {
     if (!canSave(position, next)) throw Error("Недостаточно прав");
     if (busy.current) throw Error("Дождитесь сохранения");
@@ -152,7 +152,7 @@ export function Workspace({
         data: display,
         records: snapshot.rows,
         refresh: async () => {
-          const rows = await read(db, path);
+          const rows = await read(db, path, userId);
           setSnapshot((prev) => (prev.path === path ? { path, rows } : prev));
         },
         rights: access(position),

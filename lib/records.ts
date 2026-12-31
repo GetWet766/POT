@@ -8,7 +8,7 @@ export type Task = {
   master_name: string;
 };
 export type Rows = {
-  pot_branches: { name: string; address: string };
+  pot_branches: { name: string; address: string; priority?: number };
   pot_mos_prices: {
     brand: string;
     model: string;
